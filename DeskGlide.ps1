@@ -23,7 +23,7 @@ param(
   [string]$Shot                           # save a screenshot of the window to this .png, then quit
 )
 $ErrorActionPreference = 'Stop'
-$Version = '5.3.5'
+$Version = '5.3.6'
 $Proto = 5   # 'ver' in the state message; DeskGlide 3 sends none, so new features stay off with it; 5 = DeskGlide Link
 $UpdateRepo = 'prasanthzodiac/Desk-Glide'   # 'owner/repo' on GitHub for auto-update (its latest release); empty = no update checks
 if (-not $PeerPort) { $PeerPort = $Port }
@@ -88,9 +88,9 @@ function Load-Config {
           kmHost = ''; inputs = @{}; monOff = @(); detach = $false
           hotkeyPeer = 'Ctrl+Alt+Right'; hotkeyMe = 'Ctrl+Alt+Left'; files = $true; fileLimitMB = 2048; mic = 'off'; updateAt = 0
           link = -not (Test-Path $cfgPath); linkSpeed = 100; game = $false; lockSync = $false; panicKey = 'Ctrl+Alt+Pause'; dualPath = $true
-          adminKey = ''; peerAdmin = $false }   # Link: on for new installs; dualPath: Ethernet + Wi-Fi both
+          adminKey = ''; peerAdmin = $false; peerIn = 0; peerInputs = @{} }   # Link: on for new installs; dualPath: Ethernet + Wi-Fi both
   if (Test-Path $cfgPath) { (Get-Content $cfgPath -Raw | ConvertFrom-Json).psobject.Properties | % { $c[$_.Name] = $_.Value } }
-  $c.inputs = To-Hash $c.inputs; $c.monOff = @($c.monOff | ? { $_ })
+  $c.inputs = To-Hash $c.inputs; $c.peerInputs = To-Hash $c.peerInputs; $c.monOff = @($c.monOff | ? { $_ })
   if ($c.Contains('headphones')) {   # DeskGlide 2 had a per-PC flag; now it's one shared value: the name of the PC with the headphones
     if ($c.headphones -and -not $c.hp) { $c.hp = $Name; $c.syncAt = Now-Ms }   # newest, so the other PC takes it instead of clearing it
     $c.Remove('headphones')
@@ -260,6 +260,16 @@ function Parse-Hotkey([string]$text) {
 # ---------- monitors ----------
 # The other PC's input on monitor $id: what it learned for that monitor, else its one input (DeskGlide 3, or a monitor it doesn't see)
 function Peer-Input-Of($peerInputs, [int]$peerInput, [string]$id) { if ($peerInputs -and $peerInputs[$id]) { [int]$peerInputs[$id] } else { $peerInput } }
+# Keep the other PC's inputs (i, mi of its state) in the config, so after a restart here the monitor can switch to it
+# before its DeskGlide talks again (its sign-in screen sends nothing). An empty report never replaces a known one.
+# Returns $true when the config changed.
+function Learn-PeerInputs($cfg, $m) {
+  $i = [int]$m.i; $mi = To-Hash $m.mi
+  if (-not $i -and -not $mi.Count) { return $false }
+  $sig = { param($h) (@($h.Keys) | sort | % { "$_=$($h[$_])" }) -join ',' }
+  if ($i -eq [int]$cfg.peerIn -and (& $sig $mi) -eq (& $sig $cfg.peerInputs)) { return $false }
+  $cfg.peerIn = $i; $cfg.peerInputs = $mi; $true
+}
 # The monitors to switch to the other PC, each with the input to switch to; skips unchecked monitors and unknown inputs
 function Switch-Plan($mons, $off, $peerInputs, [int]$peerInput) {
   foreach ($m in $mons) {
@@ -1023,9 +1033,13 @@ if ($Test) {
   Check ($C.hp -eq 'PC-A' -and $C.syncAt -gt 5 -and -not $C.Contains('headphones') -and $C.key -eq 'a2V5' -and $C.peer -eq 'PC-B' -and $C.audio -eq 'both' -and $C.vol -eq 100) 'upgrade from DeskGlide 2 (headphones here)'
   Set-Content $cfgPath '{"peer":"PC-B","key":"a2V5","headphones":false,"syncAt":5}'
   $C = Load-Config; Check ($C.hp -eq '' -and $C.syncAt -eq 5 -and $C.key -eq 'a2V5') 'upgrade from DeskGlide 2 (headphones elsewhere)'
-  $C = Load-Config; $C.peer = 'PC-B'; $C.input = 17; $C.audio = 'both'; $C.hp = 'PC-B'; $C.syncAt = 1764000000000; $C.inputs = @{ MSI4CE8 = 17 }; $C.monOff = @('X'); Save-Config
-  $C = Load-Config
+  $C = Load-Config; $C.peer = 'PC-B'; $C.input = 17; $C.audio = 'both'; $C.hp = 'PC-B'; $C.syncAt = 1764000000000; $C.inputs = @{ MSI4CE8 = 17 }; $C.monOff = @('X')
+  Check (Learn-PeerInputs $C ([pscustomobject]@{ i = 15; mi = [pscustomobject]@{ MSI4CE8 = 15 } })) "the other PC's inputs learned"
+  Check (-not (Learn-PeerInputs $C ([pscustomobject]@{ i = 15; mi = [pscustomobject]@{ MSI4CE8 = 15 } }))) "the same inputs again: nothing to save"
+  Check (-not (Learn-PeerInputs $C ([pscustomobject]@{ i = 0; mi = $null })) -and $C.peerIn -eq 15) "an empty report keeps the known inputs"
+  Save-Config; $C = Load-Config
   Check ($C.peer -eq 'PC-B' -and $C.input -eq 17 -and $C.audio -eq 'both' -and $C.hp -eq 'PC-B' -and $C.syncAt -eq 1764000000000 -and $C.monitor -eq $true -and $C.inputs.MSI4CE8 -eq 17 -and $C.inputs -is [hashtable] -and @($C.monOff).Count -eq 1) 'config round trip'
+  Check ($C.peerIn -eq 15 -and $C.peerInputs -is [hashtable] -and $C.peerInputs.MSI4CE8 -eq 15 -and (Peer-Input-Of $C.peerInputs $C.peerIn 'MSI4CE8') -eq 15) "the other PC's inputs kept across a restart"
   # pairing key at rest: DPAPI-protected for this Windows user; DeskGlide 3's plain key is migrated on the next save
   $raw = Get-Content $cfgPath -Raw
   Check ($raw -match '"key":\s*"dpapi:' -and $raw -notmatch 'a2V5' -and $C.key -eq 'a2V5') 'key protected on disk, plain in memory'
@@ -1216,10 +1230,11 @@ function Receive-Control {
     if ([long]$m.t -le $S.lastT) { continue }
     $S.lastT = [long]$m.t; $S.okCtl++
     if (-not $S.peerAddr -or -not $S.peerAddr.Equals($ep.Address)) { Say "Found $($m.n) at $($ep.Address)." }
-    $S.peerAddr = $ep.Address; $S.peerSeen = Get-Date; $S.peerInput = [int]$m.i
+    $S.peerAddr = $ep.Address; $S.peerSeen = Get-Date
+    if (Learn-PeerInputs $C $m) { Save-Config }; $S.peerInput = [int]$C.peerIn; $S.peerInputs = $C.peerInputs
     if ($null -ne $m.as -and [bool]$m.as -ne [bool]$C.peerAdmin) { $C.peerAdmin = [bool]$m.as; Save-Config }   # kept: the sign-in screen sends nothing
     $S.peerVer = [int]$m.ver; $S.peerScreen = if ($m.sn) { [string]$m.sn } else { [string]$m.n }
-    $S.peerInputs = To-Hash $m.mi; $S.peerOffer = $m.fo; $S.peerCable = [bool]$m.vc; $S.peerClip = $m.co; $S.peerOutCable = [bool]$m.oc
+    $S.peerOffer = $m.fo; $S.peerCable = [bool]$m.vc; $S.peerClip = $m.co; $S.peerOutCable = [bool]$m.oc
     # remember the address for the next start; only replace it once it went quiet, so a peer on two adapters doesn't flip-flop
     if ($S.fixedIp -and $S.fixedIp.Equals($ep.Address)) { $S.fixedSeen = Get-Date }
     elseif (((Get-Date) - $S.fixedSeen).TotalSeconds -gt 10) { $C.peerAddress = "$($ep.Address)"; $S.fixedIp = $ep.Address; $S.fixedSeen = Get-Date; Save-Config }
@@ -1652,7 +1667,7 @@ function Set-Key([string]$code) {
 function Unpair {
   $S.key = $null; $C.key = ''; $C.peer = ''; $C.peerAddress = ''; $S.peerAddr = $null; $S.fixedIp = $null
   $S.code = ''; $S.pairErr = ''; $S.unpairAt = $null; $S.peerInput = 0; $S.peerLinks = @()
-  $C.adminKey = ''; $C.peerAdmin = $false; $S.adminKey = $null
+  $C.adminKey = ''; $C.peerAdmin = $false; $S.adminKey = $null; $C.peerIn = 0; $C.peerInputs = @{}; $S.peerInputs = @{}
   Save-Config; Say 'Unpaired.'
 }
 function Use-Address([string]$text) {
@@ -2446,7 +2461,7 @@ function Save-Shot {   # -Shot: the window's content rendered off screen, under 
 
 try {
   [void](New-Item -ItemType Directory -Force $ConfigDir)
-  $C = Load-Config
+  $C = Load-Config; $S.peerInput = [int]$C.peerIn; $S.peerInputs = $C.peerInputs   # known from before a restart
   $mutex = New-Object Threading.Mutex($false, "Local\DeskGlide-$Port")   # one copy per user
   $showEvt = New-Object Threading.EventWaitHandle($false, 'AutoReset', "Local\DeskGlide-show-$Port")
   try { $owned = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
