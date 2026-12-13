@@ -104,11 +104,11 @@ public static partial class SelfTest {
     Check(client.Ended && client.State == "The share is over.", "stop on the sharing PC ends the viewer: " + client.State);
     string fast = string.Format(System.Globalization.CultureInfo.InvariantCulture, "640x360 at {0} pictures/{1} ms, {2:0} ms CPU", got.Count, wallMs, cpuMs);
 
-    // a slow viewer (300 ms a picture): no queue, frames dropped, quality goes down, still the newest picture at the end
+    // a slow viewer (300 ms a picture): no queue, frames dropped, quality goes down a little (never below Pace.QMin), still the newest picture at the end
     var r2 = Loopback(port, 640, 360, 60, 60, 300, out got, out pace, out inputs, out client, out lastShown, out _, out wallMs, null);
     Check(r2 == "", "slow loopback: " + r2);
-    Check(got.Count <= 8 && pace.Pictures <= 9, "slow viewer: few pictures sent (" + pace.Pictures + "), not 60");
-    Check(pace.Q <= 0.5, "slow viewer: quality lowered to " + pace.Q);
+    Check(got.Count <= 11 && pace.Pictures <= 12, "slow viewer: few pictures sent (" + pace.Pictures + "), not 60");
+    Check(pace.Q < 0.85 && pace.Q >= Pace.QMin, "slow viewer: quality lowered, but not below " + Pace.QMin + ": " + pace.Q);   // text stays sharp; the frame rate drops instead
     Check(lastShown == 59, "slow viewer: still gets the newest picture: " + lastShown);
     shareSummary += "\nshare loopback: fast viewer " + fast + "; slow viewer (300 ms a picture) got " + got.Count + " of 60, quality " + pace.Q.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ", " + wallMs + " ms";
 

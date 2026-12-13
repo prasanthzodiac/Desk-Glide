@@ -60,10 +60,10 @@ public sealed class ShareViewer : Window {
     var root = new DockPanel(); DockPanel.SetDock(barBox, Dock.Bottom); root.Children.Add(barBox); root.Children.Add(host);
     Content = root;
 
-    // as large as the window was on the other PC, up to 85% of this screen
-    var wa = SystemParameters.WorkArea; double dpi; using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96.0;
-    double f = Math.Min(1, Math.Min(wa.Width * 0.85 / (pw / dpi), (wa.Height * 0.85 - 80) / (ph / dpi)));
-    Width = Math.Max(MinWidth, pw / dpi * f + 16); Height = Math.Max(MinHeight, ph / dpi * f + 36 + 39);
+    // big from the start (the announced size can be missing), then fitted to the first real picture
+    if (pw < 200 || ph < 150) { pw = 1600; ph = 1000; }
+    Fit();
+    SizeChanged += (s, e) => { if (IsLoaded && fitted) userSized = true; };
     Update(o);
 
     host.MouseMove += (s, e) => { if (buttons == 0 && Share.Ms - lastMove < 8) return; lastMove = Share.Ms; Point('m', 0, 0, e); };
@@ -114,7 +114,20 @@ public sealed class ShareViewer : Window {
   }
 
   void Update(ShareOffer o) { Title = core.PeerLabel + ": " + o.T; control = o.C; }
-  void Picture(BitmapSource b) { if (b == null) return; img.Source = b; pw = b.PixelWidth; ph = b.PixelHeight; }
+  void Picture(BitmapSource b) {
+    if (b == null) return; img.Source = b; pw = b.PixelWidth; ph = b.PixelHeight;
+    if (!fitted) { fitted = true; Fit(); }   // once, unless the user already resized it
+  }
+  bool fitted, userSized;
+  // the picture at its real size (1:1 pixels), shrunk to fit 85% of this screen, centered
+  void Fit() {
+    if (userSized || WindowState != WindowState.Normal) return;
+    var wa = SystemParameters.WorkArea; double dpi; using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96.0;
+    double f = Math.Min(1, Math.Min(wa.Width * 0.85 / (pw / dpi), (wa.Height * 0.85 - 80) / (ph / dpi)));
+    Width = Math.Max(MinWidth, pw / dpi * f + 16); Height = Math.Max(MinHeight, ph / dpi * f + 36 + 39);
+    Left = wa.Left + (wa.Width - Width) / 2; Top = wa.Top + (wa.Height - Height) / 2;
+    userSized = false;
+  }
   void Tick() {
     if (client.Ended) { Close(); return; }
     long now = Share.Ms;

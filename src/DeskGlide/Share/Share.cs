@@ -21,7 +21,7 @@ namespace DeskGlide;
 // on the sharing PC (dropped, never queued), and the JPEG quality follows how long the viewer takes to acknowledge.
 public static class Share {
   public const string Cap = "share";
-  public static int MaxSide = 1600, Fps = 15;              // ponytail: constants for now; a setting when someone needs sharper or smoother
+  public static int MaxSide = 2560, Fps = 15;              // ponytail: constants for now; a setting when someone needs sharper or smoother
   // ---- the sharing PC ----
   public static volatile string Id = "";                   // the window shared now ("" = none), as announced in 'sh'
   public static IntPtr Hwnd;
@@ -287,8 +287,8 @@ public struct Ev {
 // quickly when a picture takes long to be acknowledged (slow network or viewer) and back up slowly when it's quick.
 // ponytail: quality only; on a very slow link a smaller picture would help more (halve MaxSide when Q sits at QMin)
 public sealed class Pace {
-  public const double QMin = 0.3, QMax = 0.8;
-  public int Fps = Share.Fps, MaxInFlight = 2; public double Q = 0.7;
+  public const double QMin = 0.6, QMax = 0.9;   // text must stay sharp: on a slow link the frame rate drops, not the quality below 0.6
+  public int Fps = Share.Fps, MaxInFlight = 3; public double Q = 0.85;
   public int Pictures, Acks; public long Rtt = -1;
   readonly Dictionary<long, long> out_ = new(); long last = long.MinValue / 2;
   readonly Meter meter = new();
@@ -305,7 +305,7 @@ public sealed class Pace {
     lock (out_) {
       if (!out_.Remove(seq, out long at)) return;
       Acks++; Rtt = now - at;
-      if (Rtt > 250) Q = Math.Max(QMin, Q - 0.1); else if (Rtt < 100) Q = Math.Min(QMax, Q + 0.02);
+      if (Rtt > 400) Q = Math.Max(QMin, Q - 0.05); else if (Rtt < 150) Q = Math.Min(QMax, Q + 0.02);
     }
   }
   public string Text(long now) { lock (out_) return meter.Text(now); }

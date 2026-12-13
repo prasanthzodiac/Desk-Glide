@@ -84,7 +84,7 @@ public sealed class Capture : IDisposable {
     enc.SetSoftwareBitmap(b);
     if (f < 1 || w != b.PixelWidth || h != b.PixelHeight) {
       enc.BitmapTransform.ScaledWidth = sw; enc.BitmapTransform.ScaledHeight = sh;
-      enc.BitmapTransform.InterpolationMode = BitmapInterpolationMode.Linear;   // Fant looks a little better and costs about twice as much
+      enc.BitmapTransform.InterpolationMode = BitmapInterpolationMode.Fant;   // sharper text when scaled down; only above MaxSide
       enc.BitmapTransform.Bounds = new BitmapBounds { X = 0, Y = 0, Width = (uint)w, Height = (uint)h };
     }
     enc.FlushAsync().AsTask().GetAwaiter().GetResult();
