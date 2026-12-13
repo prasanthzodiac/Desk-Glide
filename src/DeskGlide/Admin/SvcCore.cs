@@ -92,7 +92,7 @@ public class SvcCore {
     var toH = AnonymousPipeServerStreamAcl.Create(PipeDirection.Out, HandleInheritability.Inheritable, 0, SvcAcl.Anon(o.Service));
     var fromH = AnonymousPipeServerStreamAcl.Create(PipeDirection.In, HandleInheritability.Inheritable, 0, SvcAcl.Anon(o.Service));
     string err;
-    IntPtr proc = SvcLaunch.Start(o.Helper, o.NoInject ? "-NoInject" : "", o.Service ? want : uint.MaxValue,
+    IntPtr proc = SvcLaunch.Start(o.Helper, o.NoInject ? "--helper -NoInject" : "--helper", o.Service ? want : uint.MaxValue,
                                   toH.ClientSafePipeHandle.DangerousGetHandle(), fromH.ClientSafePipeHandle.DangerousGetHandle(), out err);
     toH.DisposeLocalCopyOfClientHandle(); fromH.DisposeLocalCopyOfClientHandle();
     if (proc == IntPtr.Zero) { Log("can't start the helper: " + err); toH.Dispose(); fromH.Dispose(); return; }

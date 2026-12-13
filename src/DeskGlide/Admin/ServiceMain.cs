@@ -6,8 +6,9 @@
 //   C:\ProgramData\DeskGlide\service (SYSTEM and Administrators only) and never goes back to user mode.
 // - Its control pipe gives status and panic to the interactive user; pairing, unpairing, enable/disable and settings only to
 //   an elevated administrator. Everything else is refused and logged.
-// - Input reaches the desktop through DeskGlideHelper.exe, started in the console session over two inherited anonymous pipes.
-// Built by DeskGlide.ps1 (Build-Service) with Windows' own csc.exe: DeskGlide.cs + this file + DeskGlideHelper.cs.
+// - Input reaches the desktop through its helper (DeskGlide.exe --helper, from the same folder), started in the console
+//   session over two inherited anonymous pipes.
+// It is DeskGlide.exe itself, copied to Program Files by the app's admin control setup (AdminClient) and run with --service.
 
 namespace DeskGlide;
 
@@ -21,14 +22,14 @@ public static class ServiceMain {
         case "-Sas": return Sas(args.Length > 1 ? args[1] : "");
       }
     } catch (Exception e) { Console.Error.WriteLine("DeskGlideService: " + e.Message); return 1; }
-    Console.Error.WriteLine("DeskGlideService runs as a Windows service. Also: -SelfTest; -Sas on|off (as administrator); -Console -Data <folder> -Pipe <name> [-Port n] [-PeerPort n] [-NoInject] [-Helper <exe>] [-SeedKey <base64>]");
+    Console.Error.WriteLine("DeskGlideService runs as a Windows service. Also: -SelfTest; -Sas on|off (as administrator); -Console -Data <folder> -Pipe <name> [-Port n] [-PeerPort n] [-NoInject] [-Helper <DeskGlide.exe>] [-SeedKey <base64>]");
     return 2;
   }
   public static string Exe { get { return Process.GetCurrentProcess().MainModule.FileName; } }
   // Test mode: the service's logic as the current user, with its own folder and pipe, until <Data>\stop appears. It has only
   // the user's rights, so it can't be used to gain any.
   static int RunConsole(string[] a) {
-    var o = new SvcOptions { Service = false, Pipe = null, Helper = Path.Combine(Path.GetDirectoryName(Exe), "DeskGlideHelper.exe") };
+    var o = new SvcOptions { Service = false, Pipe = null, Helper = Exe };
     for (int i = 1; i < a.Length; i++) {
       string v = i + 1 < a.Length ? a[i + 1] : null;
       switch (a[i]) {

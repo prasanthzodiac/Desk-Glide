@@ -1,8 +1,8 @@
 // DeskGlide's input helper. DeskGlideService (SYSTEM) starts it in the console session and talks to it over the two
 // anonymous pipes it inherits as standard input and output: no named pipe or socket that another program could open. It
 // injects only what the service sends, on whichever desktop has the input (the normal desktop, a UAC prompt, the lock or
-// sign-in screen), and reports the monitors back. It never opens a network socket. Compiled on its own into
-// DeskGlideHelper.exe, and into the service for HelperProto.
+// sign-in screen), and reports the monitors back. It never opens a network socket. It is DeskGlide.exe --helper, started
+// from the service's own folder in Program Files.
 
 namespace DeskGlide;
 

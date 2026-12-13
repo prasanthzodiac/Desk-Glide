@@ -1,10 +1,12 @@
 namespace DeskGlide;
 
-// DeskGlide's optional SYSTEM service (DeskGlideService.cs), seen from the app: one line out, one line back over its control
+// DeskGlide's optional SYSTEM service (DeskGlide.exe --service), seen from the app: one line out, one line back over its control
 // pipe. Status and panic work for anyone; everything else the service accepts only from an elevated administrator.
 public static class SvcPipe {
   public const string Name = "DeskGlideService";
-  public static string Exe { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"DeskGlide\DeskGlideService.exe"); } }
+  // The service is DeskGlide.exe itself, copied to Program Files and run with --service (DeskGlide 5 compiled a DeskGlideService.exe there)
+  public static string Exe { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"DeskGlide\DeskGlide.exe"); } }
+  public static bool Installed { get { return File.Exists(Exe) || File.Exists(Path.Combine(Path.GetDirectoryName(Exe), "DeskGlideService.exe")); } }   // DeskGlide 5's still answers on the same pipe
   // The reply, or null if nothing answered. service: the pipe's server must be a SYSTEM service, not a program that took
   // the pipe's name first; false only for the self-test's console-mode service.
   // Identification level: the service can check who asks, but can't act as the caller.
@@ -35,7 +37,7 @@ public static class SvcPipe {
   public static volatile string Last; static Thread watch;
   public static void Watch() {
     if (watch != null) return;
-    watch = new Thread(() => { while (true) { Last = File.Exists(Exe) ? Call(Name, "status", 500, true) : null; Thread.Sleep(2000); } });
+    watch = new Thread(() => { while (true) { Last = Installed ? Call(Name, "status", 500, true) : null; Thread.Sleep(2000); } });
     watch.IsBackground = true; watch.Start();
   }
   [DllImport("kernel32.dll")] static extern bool GetNamedPipeServerSessionId(IntPtr pipe, out uint session);

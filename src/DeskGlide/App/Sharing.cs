@@ -1,0 +1,108 @@
+using System.Linq;
+using WinClip = System.Windows.Forms.Clipboard;
+
+namespace DeskGlide;
+
+// Files, text and pictures: copy on one PC, paste on the other. The PC where they were copied offers them in its state
+// message; the other PC pulls them (Files, Clip) when the mouse arrives there.
+public partial class AppCore {
+  bool LinkUsed { get { return S.Link != null || Rules.SvcOn(S.Svc); } }   // keyboard and mouse sharing: this app's Link, or (admin control) the service's
+
+  void CheckClipboard() {   // the clipboard changed: offer copied files (and with Link, text and pictures) to the other PC
+    MsgWin.ClipChanged = false;
+    string[] list = new string[0]; string text = null; Image img = null;
+    try {
+      if (WinClip.ContainsFileDropList()) list = WinClip.GetFileDropList().Cast<string>().ToArray();
+      else if (LinkUsed && (DateTime.UtcNow - S.ClipSetAt).TotalSeconds > 1) {   // not the change DeskGlide just made
+        if (WinClip.ContainsText()) text = WinClip.GetText(); else if (WinClip.ContainsImage()) img = WinClip.GetImage();
+      } else if (LinkUsed) return;
+    } catch {   // another app is holding the clipboard: look again on the next ticks, for up to 3 s
+      S.ClipBusyAt ??= DateTime.UtcNow;
+      if ((DateTime.UtcNow - S.ClipBusyAt.Value).TotalSeconds < 3) MsgWin.ClipChanged = true; else S.ClipBusyAt = null;
+      return;
+    }
+    S.ClipBusyAt = null;
+    OfferClip(text, img);
+    if (!C.Files) return;
+    if (list.Length > 0 && Ps.Eq(string.Join("|", list), S.Pasted)) return;   // the files DeskGlide just put there
+    if (list.Length == 0) { if (S.Offer != null) { S.Offer = null; Files.Offer(null); SendState(); } return; }
+    long limit = (long)C.FileLimitMB << 20, bytes;
+    try { bytes = Files.Measure(list, limit); } catch { bytes = -2; }
+    if (bytes < 0) {
+      S.Offer = null; Files.Offer(null); SendState();
+      S.FileErr = true; S.FileMsg = bytes == -1 ? "The files you copied are over the " + Rules.SizeText(limit) + " limit (Settings), so they stay here." : "DeskGlide can't read the files you copied.";
+      Say(S.FileMsg); return;
+    }
+    Files.Offer(list); S.Offer = Rules.FileOffer(Files.OfferId, list, bytes);
+    S.FileErr = false; S.FileMsg = "Copied here: " + Rules.OfferText(S.Offer) + ". Move the mouse to " + PeerLabel + " and paste.";
+    Say("Offering " + Rules.OfferText(S.Offer)); SendState();
+  }
+
+  void OfferClip(string text, Image img) {   // text or a picture for the other PC, pulled when the mouse gets there
+    string kind = ""; byte[] bytes = null;
+    if (!string.IsNullOrEmpty(text)) { kind = "text"; bytes = Encoding.UTF8.GetBytes(text); }
+    else if (img != null) { using (img) using (var ms = new MemoryStream()) { img.Save(ms, ImageFormat.Png); kind = "png"; bytes = ms.ToArray(); } }
+    string sig = bytes != null ? Dg.Hex(SHA256.HashData(bytes)) : "";
+    if (sig == S.ClipSig) return;
+    S.ClipSig = sig;
+    if (bytes != null && Clip.Offer(kind, bytes)) S.ClipOffer = new ClipOffer { Id = Clip.OfferId, K = kind, B = bytes.Length };
+    else if (S.ClipOffer == null) return;
+    else { Clip.Offer("", null); S.ClipOffer = null; }   // nothing, or over 32 MB: stays here
+    SendState();
+  }
+
+  void FetchClip() {   // the mouse arrived here (Link): pull the text or picture copied on the other PC
+    var o = S.PeerClip;
+    if (!LinkUsed || o == null || o.Id == "" || o.Id == S.ClipGot || Clip.Status == "busy" || S.PeerAddr == null) return;
+    S.ClipGot = o.Id; Clip.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, AskReverse());
+  }
+
+  void PollClip() {
+    string st = Clip.Status;
+    if (st == "" || st == "busy") return;
+    Clip.Status = "";
+    if (st != "ok") { if (st != "error: gone") Say("Couldn't get the clipboard from " + PeerLabel + ": " + Unerror(st)); return; }
+    byte[] b = Clip.Result; S.ClipSetAt = DateTime.UtcNow;
+    bool png = Clip.ResultKind == "png";
+    try {
+      object d = png ? Image.FromStream(new MemoryStream(b)) : Encoding.UTF8.GetString(b);
+      WinClip.SetDataObject(d, true, 30, 100);   // another app may be holding the clipboard: keep trying for 3 s
+      Say("Clipboard from " + PeerLabel + ": " + (png ? "a picture" : "text") + ", " + Rules.SizeText(b.Length) + ".");
+    } catch {   // forget it was fetched, so the next time the mouse comes here gets it again (copying the same thing again there sends nothing new)
+      S.ClipGot = ""; Say("The clipboard here was busy. Move the mouse to " + PeerLabel + " and back to get it again.", "error");
+    }
+  }
+  static string Unerror(string st) { return st.StartsWith("error: ") ? st.Substring(7) : st; }
+
+  void FetchFiles() {   // the mouse arrived here: pull the other PC's copied files
+    var o = S.PeerOffer;
+    if (!C.Files || o == null || o.Id == "" || o.Id == S.FetchedId || Files.Status == "busy" || S.PeerAddr == null) return;
+    S.FetchedId = o.Id; S.FileErr = false; S.FileMsg = "Getting " + Rules.OfferText(o) + " from " + PeerLabel + "...";
+    Say("Fetching " + Rules.OfferText(o));
+    Files.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, O.DropDir, (long)C.FileLimitMB << 20, AskReverse());
+  }
+
+  void PollFetch() {
+    string st = Files.Status;
+    if (st == "" || st == "busy") return;
+    Files.Status = "";
+    if (st == "cancelled") { S.FileErr = false; S.FileMsg = "Cancelled. Copy the files again on " + PeerLabel + " to get them."; Say("File transfer cancelled."); return; }
+    if (st != "ok") { S.FileErr = true; S.FileMsg = "Couldn't get the files: " + Unerror(st); Say(S.FileMsg, "error"); return; }
+    S.FileSaved = Files.Result ?? new string[0];
+    var sc = new System.Collections.Specialized.StringCollection(); sc.AddRange(S.FileSaved);
+    S.Pasted = string.Join("|", S.FileSaved);
+    try { var dob = new System.Windows.Forms.DataObject(); dob.SetFileDropList(sc); WinClip.SetDataObject(dob, true, 30, 100); }
+    catch { Say("The files are in " + O.DropDir + ", but the clipboard was busy."); }
+    string names = string.Join(", ", S.FileSaved.Select(Path.GetFileName));
+    S.FileErr = false; S.FileMsg = "Ready to paste: " + names + ". Saved in " + O.DropDir + ".";
+    Say("Files ready to paste (Ctrl+V): " + names, "info");
+  }
+
+  // The Files card's text
+  public string FilesText() {
+    if (!C.Files) return "Off.";
+    if (S.FileMsg != "") return S.FileMsg;
+    if (S.PeerOffer != null && S.PeerOffer.Id != S.FetchedId) return "Copied on " + PeerLabel + ": " + Rules.OfferText(S.PeerOffer) + ". They come over when the mouse moves here.";
+    return "Nothing copied yet.";
+  }
+}

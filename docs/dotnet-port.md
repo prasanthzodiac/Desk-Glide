@@ -51,6 +51,8 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] .NET 10 and 11 SDKs on the build PC
 - [x] scaffold (src/DeskGlide, .NET 11, builds)
 - [x] engine moved: DeskGlide.cs, DeskGlideService.cs, DeskGlideHelper.cs split into one file per type by area
-- [ ] app ported
+- [x] app logic ported: settings, control channel, pairing, monitor, sound, files and clipboard, Link, hotkeys, updater,
+      install/uninstall, admin control setup (src/DeskGlide/App, Admin/AdminClient.cs); runs headless
+- [ ] window and tray ported (on top of AppCore: see the TODO in Program.cs)
 - [ ] self-test ported and passing
 - [ ] tested on both PCs

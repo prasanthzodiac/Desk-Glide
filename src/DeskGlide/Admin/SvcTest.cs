@@ -1,6 +1,6 @@
 namespace DeskGlide;
 
-// DeskGlideService.exe -SelfTest: the security parts, as the current user, touching only temp folders and HKCU\Software\DeskGlideTest-*
+// DeskGlide.exe --service -SelfTest: the security parts, as the current user, touching only temp folders and HKCU\Software\DeskGlideTest-*
 public static class SvcTest {
   static int n;
   static void Check(bool ok, string what) { if (!ok) throw new Exception("service self-test FAILED: " + what); n++; }
@@ -50,7 +50,7 @@ public static class SvcTest {
       var back = new DirectorySecurity(); back.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User, FileSystemRights.FullControl, AccessControlType.Allow)); new DirectoryInfo(locked).SetAccessControl(back);
       // 4. the key: where it lives, DPAPI-protected (as SYSTEM in the service; this user here), nothing readable without it
       Check(SvcStore.Dir.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"DeskGlide\service"), StringComparison.OrdinalIgnoreCase), "key folder " + SvcStore.Dir);
-      Check(SvcStore.AppDir.Equals(Path.Combine(pf, "DeskGlide"), StringComparison.OrdinalIgnoreCase) && SvcPipe.Exe.EndsWith(@"\DeskGlide\DeskGlideService.exe"), "program folder " + SvcStore.AppDir);
+      Check(SvcStore.AppDir.Equals(Path.Combine(pf, "DeskGlide"), StringComparison.OrdinalIgnoreCase) && SvcPipe.Exe.EndsWith(@"\DeskGlide\DeskGlide.exe"), "program folder " + SvcStore.AppDir);
       Check(SvcStore.KeyFile(SvcStore.Dir) == Path.Combine(SvcStore.Dir, "pairing.key"), "key file");
       Console.WriteLine("key: " + SvcStore.KeyFile(SvcStore.Dir) + " (DPAPI as SYSTEM); programs: " + SvcStore.AppDir);
       var key = Dg.Random(32); SvcStore.SaveKey(tmp, key);

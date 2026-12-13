@@ -1,0 +1,71 @@
+using System.Linq;
+
+namespace DeskGlide;
+
+// DeskGlide.exe --install / --uninstall. DeskGlide runs from its own copy in %LOCALAPPDATA%\DeskGlide\app, so the
+// downloaded folder can be moved or deleted and updates have one place to go. Shortcuts in Startup (runs it in the tray),
+// the Start menu and on the Desktop (open the window; a second start only shows the running copy's window).
+public static class Install {
+  public static string AppDir(string dataDir) { return Path.Combine(dataDir, "app"); }
+  public static string StartupLnk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DeskGlide.lnk"); } }
+  public static string[] AppLnks { get { return new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.Desktop }.Select(f => Path.Combine(Environment.GetFolderPath(f), "DeskGlide.lnk")).ToArray(); } }
+  static readonly string[] Extras = { "README.md", "LICENSE" };   // copied with the exe when they're next to it
+
+  public static bool SamePath(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
+  public static void Unblock(string path) { try { File.Delete(path + ":Zone.Identifier"); } catch { } }   // downloaded from the internet: without this Windows asks before every start
+
+  public static void NewLnk(string path, string exe, string args) {
+    dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+    dynamic sc = sh.CreateShortcut(path);
+    sc.TargetPath = exe; sc.Arguments = args; sc.WorkingDirectory = Path.GetDirectoryName(exe);
+    sc.IconLocation = exe + ",0"; sc.Description = "DeskGlide: one keyboard, mouse and monitor for two PCs"; sc.Save();
+  }
+  public static void SetStartup(bool on, string exe) { if (on) NewLnk(StartupLnk, exe, ""); else File.Delete(StartupLnk); }
+
+  // Returns the lines to show the user
+  public static List<string> Run(AppOptions o) {
+    var said = new List<string>();
+    string appDir = AppDir(o.DataDir), exe = Path.Combine(appDir, "DeskGlide.exe"), self = Environment.ProcessPath;
+    StopRunning(appDir);
+    AppCore.RestoreMuted(Path.Combine(o.ConfigDir, "muted.txt"));
+    if (o.Uninstall) {
+      if (AdminClient.Installed) {   // admin control is installed: removing it needs Windows' permission
+        said.Add("Removing admin control (Windows asks for permission)...");
+        if (!AdminClient.RunElevated("--service-remove", true)) said.Add("Admin control stays installed: Windows' permission wasn't given.");
+      }
+      SetStartup(false, exe); foreach (string l in AppLnks) File.Delete(l);
+      if (SamePath(Path.GetDirectoryName(self), appDir))   // can't delete the running exe: a hidden cmd does once this has quit
+        Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + appDir + "\"") { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
+      else try { Directory.Delete(appDir, true); } catch { }
+      said.Add("DeskGlide removed. Your settings are kept in " + o.ConfigDir);
+      return said;
+    }
+    Directory.CreateDirectory(appDir);
+    if (!SamePath(Path.GetDirectoryName(self), appDir)) {
+      File.Copy(self, exe, true);
+      foreach (string f in Extras) { string s = Path.Combine(Path.GetDirectoryName(self), f); if (File.Exists(s)) File.Copy(s, Path.Combine(appDir, f), true); }
+    }
+    Unblock(exe); foreach (string f in Extras) Unblock(Path.Combine(appDir, f));
+    SetStartup(true, exe); foreach (string l in AppLnks) NewLnk(l, exe, "--show-window");
+    Process.Start(new ProcessStartInfo(exe, "--show-window") { UseShellExecute = false, WorkingDirectory = appDir })?.Dispose();
+    said.Add("DeskGlide is installed in " + appDir + " and running. Its window is open, and its icon is in the taskbar tray. Open it again from the Start menu or the Desktop shortcut.");
+    return said;
+  }
+
+  // Stop running copies: DeskGlide 6 (any DeskGlide.exe of this user but the admin control service's), and DeskGlide 5 and
+  // older, which ran in PowerShell (also DeskGlide 1's deskglide.ps1 / deskglide-audio.ps1).
+  static void StopRunning(string appDir) {
+    int me = Environment.ProcessId;
+    foreach (var p in Process.GetProcessesByName("DeskGlide")) using (p) {
+      try { if (p.Id != me && p.SessionId == Process.GetCurrentProcess().SessionId && !p.MainModule.FileName.StartsWith(AdminClient.SvcDir, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { }
+    }
+    // ponytail: the command lines of other processes need WMI, which .NET doesn't ship; PowerShell has it, once per install
+    try {
+      using var ps = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+        "-NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process -Filter \\\"Name = 'powershell.exe'\\\" | ? { $_.ProcessId -ne $PID -and $_.CommandLine -like '*deskglide*.ps1*' } | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"")
+        { UseShellExecute = false, CreateNoWindow = true });
+      ps.WaitForExit(20000);
+    } catch { }
+    Thread.Sleep(500);
+  }
+}
