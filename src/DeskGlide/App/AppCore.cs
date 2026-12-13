@@ -113,6 +113,7 @@ public partial class AppCore {
         if (t != null) { S.Want = Ps.Eq(t, S.Screen) ? "me" : "peer"; S.WantName = t; S.Since = now; }
       }
     }
+    PollDrag();   // files dragged across the edge (Drag.cs)
     // wait a moment after the last switch so a bounce at the screen edge doesn't flicker the monitor
     if (S.Want != null && S.Want != S.Active && (now - S.Since).TotalMilliseconds >= (S.Link != null ? 250 : 400)) SetActive(S.Want, S.WantName);
     if (showEvt != null && showEvt.WaitOne(0)) ShowRequested?.Invoke();   // DeskGlide was started again: show this copy instead
@@ -130,7 +131,7 @@ public partial class AppCore {
       if (C.PeerAddress != "" && S.FixedIp == null) ResolvePeer();
     }
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
-    PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
+    PollFetch(); PollClip(); PollPeerLog(); PollShare(); Files.Key = S.Key;
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();
@@ -231,6 +232,7 @@ public class AppOptions {
   public string Name = Environment.MachineName;
   public string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\DeskGlide");   // where files from the other PC are saved
   public string Theme, Shot;                                        // for the window: 'light' or 'dark'; a screenshot to this .png, then quit
+  public bool ShotViewer;                                           // --shot of Share a window's viewer (a made-up picture, no network)
   public int Wait;                                                  // a process to wait for first (the copy that just installed an update)
 
   public static AppOptions Parse(string[] args) {

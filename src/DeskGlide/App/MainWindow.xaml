@@ -39,6 +39,17 @@
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
   </Style>
+  <!-- a row of Share a window's list: left-aligned, hover like a button, no frame -->
+  <Style x:Key="WinRow" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Grid Background="Transparent">
+        <Border x:Name="hover" Background="{DynamicResource Hover}" CornerRadius="4" Visibility="Hidden"/>
+        <ContentPresenter Margin="10,6"/>
+      </Grid>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="Link" TargetType="Button">
     <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><ContentPresenter VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter>
@@ -283,6 +294,19 @@
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
               <TextBlock Style="{StaticResource Sub}"><Hyperlink x:Name="OpenDrop" Foreground="{DynamicResource Accent}">Open received files</Hyperlink></TextBlock>
               <TextBlock x:Name="CancelBox" Style="{StaticResource Sub}" Margin="20,0,0,0"><Hyperlink x:Name="CancelFetch" Foreground="{DynamicResource Accent}">Cancel</Hyperlink></TextBlock></StackPanel>
+          </StackPanel></Border>
+          <Border x:Name="ShareCard" Style="{StaticResource CardBox}"><StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8A7;"/><TextBlock Style="{StaticResource H}" Text="Share a window"/></StackPanel>
+            <TextBlock x:Name="ShareIntro" Style="{StaticResource Sub}"/>
+            <Button x:Name="ShareGo" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+            <TextBlock x:Name="ShareMsg" Style="{StaticResource Body}" Margin="0,10,0,0"/>
+            <StackPanel x:Name="SharePick" Margin="0,12,0,0" Visibility="Collapsed">
+              <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}"><Hyperlink x:Name="ShareCancel" Foreground="{DynamicResource Accent}">Cancel</Hyperlink></TextBlock><TextBlock x:Name="SharePickLabel" Style="{StaticResource Sub}"/></DockPanel>
+              <Border Style="{StaticResource InsetBox}" Margin="0,6,0,0"><ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ShareList"/></ScrollViewer></Border>
+            </StackPanel>
+            <CheckBox x:Name="ShareCtl" Style="{StaticResource Switch}" Margin="0,14,0,0"><StackPanel>
+              <TextBlock x:Name="ShareCtlText" TextWrapping="Wrap"/>
+              <TextBlock Style="{StaticResource Sub}" Text="Its mouse and keyboard reach the shared window. Windows of apps running as administrator can't be controlled."/></StackPanel></CheckBox>
           </StackPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;"/><TextBlock Style="{StaticResource H}" Text="Settings"/></StackPanel>

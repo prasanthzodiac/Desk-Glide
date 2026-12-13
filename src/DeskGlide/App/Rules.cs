@@ -112,6 +112,24 @@ public static partial class Rules {   // Health.cs: the window's Health card
     if (!c.FetchedPaths.All(p => File.Exists(p) || Directory.Exists(p))) return false;
     try { return Files.Measure(c.FetchedPaths.ToArray(), long.MaxValue) == o.B; } catch { return false; }
   }
+  // Dragging files across the edge (DeskGlide 6, 'drag' in cx; App/Drag.cs). Out: this PC catches a file drag at its edge
+  // and offers the files with 'dr' = that offer's id: never toward a 5.x PC, nor one whose admin service receives the input
+  // (its app can't hold the button). In: a drag from the other PC needs this app's own Link (not the service's).
+  public static bool DragOut(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && !c.PeerAdmin && !SvcOn(s.Svc); }
+  public static bool DragIn(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && !SvcOn(s.Svc); }
+  // Start the drag here: control just came here with the button still held there, 'dr' names the offer, within the limit, once per offer
+  public static bool StartDrag(string peerDrag, FileOffer o, string done, bool controlled, bool leftUp, long limit) {
+    return controlled && !leftUp && peerDrag != "" && peerDrag != done && o != null && o.Id == peerDrag && o.B <= limit;
+  }
+  // The button was let go over a drop target here: "drop" the files are here; "wait" they will be within cap seconds at the
+  // rate so far (got bytes in secs, left to come; the file list not in yet: a moment); "later" they won't, so no drop and
+  // Ctrl+V when they're done; "none" the transfer failed
+  public static string DragWait(bool ready, bool failed, long got, long left, double secs, double cap) {
+    if (ready) return "drop";
+    if (failed) return "none";
+    if (got <= 0) return secs < 2 ? "wait" : "later";
+    return left / (got / Math.Max(secs, 0.1)) <= cap ? "wait" : "later";
+  }
   public static string OfferText(FileOffer o) {   // "report.pdf", "3 items: a, b, c", with the size
     if (o == null) return "";
     string what = o.N == 1 ? o.Names.FirstOrDefault() : o.N + " items: " + string.Join(", ", o.Names) + (o.N > o.Names.Length ? ", ..." : "");
@@ -196,8 +214,11 @@ public static partial class Rules {   // Health.cs: the window's Health card
   // in their own messages, rv (connect out to here for a transfer); 5.3.3 adds oc (VB-Cable is this PC's default speaker).
   // DeskGlide 6 adds cx (what this PC can do beyond 5.3, by name: 'log' = sends its log on the file port, request "log:")
   // and w in fo (the files' newest write time), and mac (this PC's MAC on the adapter toward the other PC, for Wake-on-LAN).
+  // With 'drag' in cx, dr: a file drag caught at the edge here, the id of the offer in fo (App/Drag.cs).
+  // With 'share' in cx (Share a window, Share/Share.cs), sh: the window shared from here { id; t = title; w; h; c = the other PC
+  // may control it }, and shx: the id of the other PC's share whose viewer was closed here (it stops sharing).
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "share" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -207,7 +228,7 @@ public static partial class Rules {   // Health.cs: the window's Health card
       ["hk"] = Ps.NowMs - s.Hk < 10000 ? s.Hk : 0, ["ha"] = s.HkTo,
       ["fo"] = cfg.Files ? s.Offer?.Json() : null, ["mc"] = cfg.Mic, ["vc"] = s.Cable >= 0,
       ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable,
-      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac
+      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["sh"] = s.MyShare?.Json(), ["shx"] = s.ShareClosed != "" ? s.ShareClosed : null, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

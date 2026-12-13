@@ -24,6 +24,13 @@ public class Link {
   public volatile bool Up, Active, Controlled, Uipi, Wireless;   // Active: this PC's keyboard and mouse drive the other PC; Controlled: the reverse
   public volatile string VersionMsg = "", InjectError = "";
   public volatile bool EdgeBump;              // the pointer pushed at the edge toward the other PC while it was away: the app wakes it, then clears this
+  // Dragging files across the edge (App/Drag.cs). DragOut, set by the app on the keyboard PC: its edge catcher holds a file
+  // drag, so once control is on the other PC the left button is let go here (on the catcher: nothing is dropped) and the other
+  // PC carries on with its own drag (the other way, 'L' releasing the held button does the same). LeftUp, while controlled:
+  // the left button was let go on the keyboard PC since control came here.
+  public volatile bool DragOut, LeftUp;
+  public bool LeftHeld { get { return phys[1]; } }      // keyboard PC: the left button is physically down
+  public Mon[] Local { get { return local; } }          // this PC's monitors, physical pixels
   public double Loss;                         // percent
   public double Rtt { get { return est.Srtt; } }       // ms, smoothed; -1 = not measured yet
   public double Jitter { get { return est.Var; } }     // ms, the round trip's variation
@@ -53,7 +60,7 @@ public class Link {
   Conn conn = new Conn(); Reliable rel = new Reliable(); LossMeter loss = new LossMeter(); RttEst est = new RttEst();
   uint hbSeq, mSeq, rxMSeq, rxHb, peerT, peerTAt, flushedUs;
   volatile Mon[] local = new Mon[0], remote; bool fixedMons; long monsAt = -100000, uipiAt, deskAt, errAt = -100000, lockedAt = -100000;
-  double mx, my, cx, cy; bool dirty, relMode, rawOn, timer1; Coalescer co = new Coalescer(); int sumX, sumY, mods, localDpi = 96;   // sender
+  double mx, my, cx, cy; bool dirty, relMode, rawOn, timer1, dragUp; Coalescer co = new Coalescer(); int sumX, sumY, mods, localDpi = 96;   // sender
   readonly bool[] phys = new bool[256]; volatile bool remoteGame; volatile int remoteX, remoteY;
   HookWatch hwKb, hwMs; long fwdAt, idleAt = -100000, hookNoteAt = -100000, hookFixAt = -100000; int hookFixes;
   readonly int[] hx = new int[Hist], hy = new int[Hist]; int hn, mTail; byte[] lastM; long lastMAt;   // the sender's last positions
@@ -95,6 +102,12 @@ public class Link {
   public void FeedKey(int vk, int sc, int flags, int time) { Fed.Enqueue(NowUs); Enq(1, vk, sc, flags, time); }        // self-test: KBDLLHOOKSTRUCT fields
   public void SetLocal(Mon[] ms) { local = ms; fixedMons = true; }   // self-test: this PC's monitors
   public void SetCursor(int x, int y) { cx = x + 0.5; cy = y + 0.5; }   // self-test: this PC's pointer
+  // The left button here, pressed for a drag from the other PC (App/Drag.cs): injected while controlled (released like any held
+  // button); on the keyboard PC, after the pointer came back with the button still physically held (Windows here saw no press)
+  public void Press(bool down) {
+    if (Controlled) { InjButton(0, down, true); return; }
+    if (NoInject) Would("button 0 " + (down ? "down" : "up")); else SendMouse(0, 0, 0, down ? BtnDown[0] : BtnUp[0]);
+  }
   void Enq(int kind, int a, int b, int c, int d) { evq.Enqueue(new Ev { Kind = kind, A = a, B = b, C = c, D = d }); wake.Set(); }
   static Thread Run(ThreadStart f) { var t = new Thread(f); t.IsBackground = true; t.Start(); return t; }
   void Note(string s) { if (Log.Count < 500) Log.Enqueue(s); }
@@ -145,6 +158,7 @@ public class Link {
     if ((f & 2) != 0) SendBeat();
     lock (gate) foreach (var it in rel.Due(now, est.Rto)) SendRel(it);
     if (lastM != null && mTail < 2 && now - lastMAt >= (mTail == 0 ? 10 : 40)) { mTail++; SendSession(lastM); }   // the mouse stopped: its last packet once or twice more
+    if (Active && DragOut && !dragUp) { dragUp = true; if (!NoInject && Down(1)) SendMouse(0, 0, 0, BtnUp[0]); }   // tagged: the hook lets it through
     if (Active) {
       bool wantRel = Game && remoteGame;
       if (wantRel != relMode) { Flush(); relMode = wantRel; co = new Coalescer(); hn = 0; if (!wantRel) { mx = remoteX + 0.5; my = remoteY + 0.5; } Note(wantRel ? "game mode: sending raw movement" : "game mode off"); }
@@ -185,7 +199,7 @@ public class Link {
   }
   void EndControl(string why) {   // leave or loss: control comes back here, everything held is released on this side
     if (Active) Return(-1, true, why);   // the 'L' waits in the stream if the link is down: a resumed session ends control there too
-    if (Controlled) { ReleaseAll(); Controlled = false; Note(peerName + " no longer controls this PC (" + why + ")"); }
+    if (Controlled) { Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC (" + why + ")"); }   // first: a drag here sees control gone, not a drop
   }
   // The sender stays awake while input goes to the other PC (Awake). GetLastInputInfo and the low-level hooks: not measured
   // here (that needs a swallowing hook on a live desktop); Synergy-style servers are known to fall asleep while their input is
@@ -243,7 +257,7 @@ public class Link {
     int ex, ey; Geo.Entry(remote, Geo.Opp(Dir), f, out ex, out ey);
     mx = ex + 0.5; my = ey + 0.5; localDpi = Geo.DpiAt(local, x, y); relMode = Game && remoteGame; co = new Coalescer(); dirty = false; hn = 0;
     mods = 0; for (int b = 0; b < 8; b++) { int vk = KeyMap.Vk[b]; phys[vk] = Down(vk); if (phys[vk]) mods |= 1 << b; }   // held while crossing: the first key carries them
-    long now = Ms; Active = true; fwdAt = now; hwKb = new HookWatch(RawKb, HookKb, now); hwMs = new HookWatch(RawMs, HookMs, now); Hooks(true);
+    long now = Ms; dragUp = false; Active = true; fwdAt = now; hwKb = new HookWatch(RawKb, HookKb, now); hwMs = new HookWatch(RawMs, HookMs, now); Hooks(true);
     var d = new byte[9]; d[0] = (byte)'E'; Put(d, 1, (uint)ex); Put(d, 5, (uint)ey); Rel(d);
     Note("keyboard and mouse -> " + peerName);
   }
@@ -464,10 +478,10 @@ public class Link {
   }
   void Deliver(byte[] d) {
     switch ((char)d[0]) {
-      case 'E': if (d.Length < 9) return; Controlled = true; rxRel = false; rxFresh = true; lastX = int.MinValue; InjMove(I(d, 1), I(d, 5)); Note(peerName + " controls this PC"); break;
-      case 'L': if (Controlled) { ReleaseAll(); Controlled = false; Note(peerName + " no longer controls this PC"); } break;
+      case 'E': if (d.Length < 9) return; LeftUp = false; Controlled = true; rxRel = false; rxFresh = true; lastX = int.MinValue; InjMove(I(d, 1), I(d, 5)); Note(peerName + " controls this PC"); break;
+      case 'L': if (Controlled) { Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC"); } break;
       case 'K': if (Controlled && d.Length >= 5) KeyIn(d[1], d[2], d[3], d[4]); break;
-      case 'B': if (Controlled && d.Length >= 12) { if (d[3] == 0) InjMove(I(d, 4), I(d, 8)); InjButton(d[1], d[2] != 0, d[3] == 0); } break;
+      case 'B': if (Controlled && d.Length >= 12) { if (d[1] == 0 && d[2] == 0) LeftUp = true; if (d[3] == 0) InjMove(I(d, 4), I(d, 8)); InjButton(d[1], d[2] != 0, d[3] == 0); } break;
       case 'W': if (Controlled && d.Length >= 4) InjWheel(d[1] != 0, BitConverter.ToInt16(d, 2)); break;
       case 'X': if (LockSync) { lockedAt = Ms; Note("locked together with " + peerName); if (NoInject) Would("lock"); else if (Out != null) Out(3, 0, 0, 0, 0); else LockWorkStation(); } break;
     }

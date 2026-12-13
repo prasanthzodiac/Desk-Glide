@@ -34,8 +34,10 @@ public class AppState {
   public Link Link; public DateTime LinkAt = DateTime.MinValue; public string LinkWant;
   public bool Synergy; public DateTime SynAt = DateTime.MinValue; public DateTime? SpeedAt;
   public bool Psave; public DateTime PsaveAt = DateTime.MinValue;
+  public string DragOut = "", PeerDrag = "";   // a file drag caught at the edge here, as its offer's id ('dr'); the other PC's
   public ClipOffer ClipOffer, PeerClip; public string ClipGot = "", ClipSig = ""; public DateTime ClipSetAt = DateTime.MinValue; public DateTime? ClipBusyAt;
   public SvcStatus Svc; public byte[] AdminKey; public AdminPending AdminPend; public bool AdminWant; public DateTime? AdminUntil;
+  public ShareOffer MyShare, PeerShare; public string ShareClosed = "";   // Share a window: the window shared from here, the other PC's, the last one whose viewer was closed here
   public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
 }
 

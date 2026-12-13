@@ -134,7 +134,7 @@ public partial class AppCore {
   }
 
   void PasteFiles(string[] paths) {   // on the clipboard for Ctrl+V; S.Pasted: not offered back to the other PC
-    S.FileSaved = paths; S.Pasted = string.Join("|", paths);
+    S.FileSaved = paths; S.Pasted = string.Join("|", paths); savedFor = S.FetchedId;   // a drag from the other PC waits for these
     var sc = new System.Collections.Specialized.StringCollection(); sc.AddRange(paths);
     try { var dob = new System.Windows.Forms.DataObject(); dob.SetFileDropList(sc); WinClip.SetDataObject(dob, true, 30, 100); }
     catch { Say("The files are in " + O.DropDir + ", but the clipboard was busy."); }

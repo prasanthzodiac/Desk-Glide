@@ -60,4 +60,6 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] self-test ported and passing (310 checks)
 - [x] Phase 1: other PC's log, previous log kept, Copy diagnostics, fetch once, quieter hook watchdog
 - [x] Phase 2: resumable transfers (`resume` in cx; a cut transfer keeps `.partial-<hash>` in the drop folder and continues there, retried for 2 min)
+- [x] Phase 2: drag across the edge (`drag` in cx, `dr` in the state message: App/Drag.cs); needs testing by hand on two PCs
+- [x] Phase 4, Share a window (`share` in cx; src/DeskGlide/Share): Windows.Graphics.Capture, JPEG frames on the file port, input back; H.264 later
 - [ ] tested on both PCs

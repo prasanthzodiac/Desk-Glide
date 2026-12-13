@@ -30,6 +30,20 @@ public static class Geo {
     int a, b; Span(ms, s, out a, out b);
     return (at - a + 0.5) / (b - a);
   }
+  // The strip where a file drag is caught before it crosses (App/Drag.cs): along this PC's 'dir' edge of the monitor under
+  // the pointer, width pixels deep, without the corners' dead zones; only when that edge is an outer one there (Link crosses
+  // it) and the pointer is within near pixels of it
+  public static bool Catch(Mon[] ms, int x, int y, char dir, int near, int width, int dead, out Mon zone) {
+    zone = default; int i = Find(ms, x, y); if (i < 0) return false;
+    Mon m = ms[i];
+    bool outer = dir == 'r' ? Find(ms, m.R, y) < 0 : dir == 'l' ? Find(ms, m.L - 1, y) < 0 : dir == 'd' ? Find(ms, x, m.B) < 0 : Find(ms, x, m.T - 1) < 0;
+    int dist = dir == 'r' ? m.R - 1 - x : dir == 'l' ? x - m.L : dir == 'd' ? m.B - 1 - y : y - m.T;
+    bool s = Side(dir); int at = s ? y : x, lo = (s ? m.T : m.L) + dead, hi = (s ? m.B : m.R) - dead;
+    if (!outer || dist > near || at < lo || at >= hi) return false;
+    zone = dir == 'r' ? new Mon(m.R - width, lo, m.R, hi, m.Dpi) : dir == 'l' ? new Mon(m.L, lo, m.L + width, hi, m.Dpi)
+         : dir == 'd' ? new Mon(lo, m.B - width, hi, m.B, m.Dpi) : new Mon(lo, m.T, hi, m.T + width, m.Dpi);
+    return true;
+  }
   // Where the pointer enters through this PC's 'side' edge at f (0..1): on the outermost monitor there, at the same relative
   // position, so a pointer leaving halfway down one PC's screens enters halfway down the other's.
   public static void Entry(Mon[] ms, char side, double f, out int x, out int y) {

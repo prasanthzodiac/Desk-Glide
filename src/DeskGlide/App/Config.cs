@@ -41,6 +41,7 @@ public class Config {
   public bool HpAuto = true;                          // DeskGlide 6: headphones plugged in here take "Headphones are plugged into" (this PC only, not synced)
   public string PeerMac = "";                        // DeskGlide 6: the other PC's MAC address, for Wake-on-LAN
   public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
+  public bool ShareControl = true;                    // Share a window: the other PC may use the window shared from here
   public JsonObject Extra = new();   // unknown properties, kept as they were
 
   static readonly FieldInfo[] Props = Array.FindAll(typeof(Config).GetFields(), f => f.Name != nameof(Extra));

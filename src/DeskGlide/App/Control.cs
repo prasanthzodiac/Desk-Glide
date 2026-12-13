@@ -58,8 +58,8 @@ public partial class AppCore {
       if (Rules.LearnPeerInputs(C, m)) SaveConfig();
       S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;
       if (m["as"] != null && Ps.Bool(m["as"]) != C.PeerAdmin) { C.PeerAdmin = Ps.Bool(m["as"]); SaveConfig(); }   // kept: the sign-in screen sends nothing
-      S.PeerVer = Ps.Int(m["ver"]); S.PeerScreen = Ps.Bool(m["sn"]) ? Ps.Str(m["sn"]) : n; S.PeerCx = Ps.StrList(m["cx"]);
-      S.PeerOffer = FileOffer.From(m["fo"]); S.PeerCable = Ps.Bool(m["vc"]); S.PeerClip = ClipOffer.From(m["co"]); S.PeerOutCable = Ps.Bool(m["oc"]);
+      S.PeerVer = Ps.Int(m["ver"]); S.PeerScreen = Ps.Bool(m["sn"]) ? Ps.Str(m["sn"]) : n; S.PeerCx = Ps.StrList(m["cx"]); ReceiveShare(m);
+      S.PeerOffer = FileOffer.From(m["fo"]); S.PeerCable = Ps.Bool(m["vc"]); S.PeerClip = ClipOffer.From(m["co"]); S.PeerDrag = Ps.Str(m["dr"]); S.PeerOutCable = Ps.Bool(m["oc"]);
       // remember the address for the next start; only replace it once it went quiet, so a peer on two adapters doesn't flip-flop
       if (S.FixedIp != null && S.FixedIp.Equals(ep.Address)) S.FixedSeen = DateTime.UtcNow;
       else if ((DateTime.UtcNow - S.FixedSeen).TotalSeconds > 10) { C.PeerAddress = ep.Address.ToString(); S.FixedIp = ep.Address; S.FixedSeen = DateTime.UtcNow; SaveConfig(); }
