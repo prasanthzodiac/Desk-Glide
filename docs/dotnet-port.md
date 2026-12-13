@@ -45,6 +45,9 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 5. Then the roadmap: Phase 1 (other PC's log, previous log kept, fetch once, safe self-test),
    Phase 2 (resumable transfers, drag across the edge, headphones follow, Opus, wake the other PC,
    health card), Phase 3 (code signing, 3+ PCs, admin control repairs itself).
+6. Later, after Phase 3: Phase 4, with **Share a window** first (one window of the other PC shown in a window
+   here, without switching the monitor: Windows Graphics Capture + hardware video encoding), then rules by app,
+   portable install (USB stick), phone as remote, and a Mac or Linux PC.
 
 ## Status
 
