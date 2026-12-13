@@ -42,6 +42,7 @@ public static partial class SelfTest {
       }
       Area("install", InstallChecks);
       Area("config", ConfigChecks);
+      Area("logs, diagnostics, fetch once", DiagChecks);
       Console.WriteLine("self-check ok (" + n + " checks)");
       return 0;
     } catch (Failed f) {

@@ -54,7 +54,7 @@ public class Link {
   volatile Mon[] local = new Mon[0], remote; bool fixedMons; long monsAt = -100000, uipiAt, deskAt, errAt = -100000, lockedAt = -100000;
   double mx, my, cx, cy; bool dirty, relMode, rawOn, timer1; Coalescer co = new Coalescer(); int sumX, sumY, mods, localDpi = 96;   // sender
   readonly bool[] phys = new bool[256]; volatile bool remoteGame; volatile int remoteX, remoteY;
-  HookWatch hwKb, hwMs; long fwdAt, idleAt = -100000, hookNoteAt = -100000; int hookFixes;
+  HookWatch hwKb, hwMs; long fwdAt, idleAt = -100000, hookNoteAt = -100000, hookFixAt = -100000; int hookFixes;
   readonly int[] hx = new int[Hist], hy = new int[Hist]; int hn, mTail; byte[] lastM; long lastMAt;   // the sender's last positions
   const int Hist = 8;   // positions per mouse packet: the newest and the 7 before it (1 ms pacing: covers 7 lost in a row)
   readonly Held held = new Held(); int lastX = int.MinValue, lastY, rxSumX, rxSumY; bool rxRel, rxFresh; uint exec; IPAddress ifFor;   // receiver
@@ -149,9 +149,11 @@ public class Link {
       if (wantRel != relMode) { Flush(); relMode = wantRel; co = new Coalescer(); hn = 0; if (!wantRel) { mx = remoteX + 0.5; my = remoteY + 0.5; } Note(wantRel ? "game mode: sending raw movement" : "game mode off"); }
       if (!NoInject && hwKb != null) {
         bool k = hwKb.Tick(RawKb, HookKb, now), m = hwMs.Tick(RawMs, HookMs, now);
-        if (k || m) {
-          Hooks(true); hookFixes++;
-          if (now - hookNoteAt >= 60000) { hookNoteAt = now; Note("the input hook stopped answering; installed it again" + (hookFixes > 1 ? " (" + hookFixes + " times so far)" : "")); }
+        if (k || m) {   // reinstalled at once: a longer grace would send that much more typing to this PC instead of the other.
+          // But a hook merely late under CPU load trips the watch once too, and logging each of those filled the log; so log
+          // only when it went missing again within HookWatch.Repeat of the last reinstall: then something keeps removing it.
+          Hooks(true); hookFixes++; bool again = now - hookFixAt < HookWatch.Repeat; hookFixAt = now;
+          if (again && now - hookNoteAt >= 60000) { hookNoteAt = now; Note("the input hook stopped answering; installed it again" + (hookFixes > 1 ? " (" + hookFixes + " times so far)" : "")); }
         }
       }
       if (!NoInject && now - deskAt >= 250) {   // Ctrl+Alt+Del, UAC or the lock screen here: the hooks miss key-ups, so release everything

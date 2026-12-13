@@ -27,13 +27,13 @@ public partial class AppCore {
     if (list.Length > 0 && Ps.Eq(string.Join("|", list), S.Pasted)) return;   // the files DeskGlide just put there
     if (list.Length == 0) { if (S.Offer != null) { S.Offer = null; Files.Offer(null); SendState(); } return; }
     long limit = (long)C.FileLimitMB << 20, bytes;
-    try { bytes = Files.Measure(list, limit); } catch { bytes = -2; }
+    long newest = 0; try { bytes = Files.Measure(list, limit, out newest); } catch { bytes = -2; }
     if (bytes < 0) {
       S.Offer = null; Files.Offer(null); SendState();
       S.FileErr = true; S.FileMsg = bytes == -1 ? "The files you copied are over the " + Rules.SizeText(limit) + " limit (Settings), so they stay here." : "DeskGlide can't read the files you copied.";
       Say(S.FileMsg); return;
     }
-    Files.Offer(list); S.Offer = Rules.FileOffer(Files.OfferId, list, bytes);
+    Files.Offer(list); S.Offer = Rules.FileOffer(Files.OfferId, list, bytes, newest);
     S.FileErr = false; S.FileMsg = "Copied here: " + Rules.OfferText(S.Offer) + ". Move the mouse to " + PeerLabel + " and paste.";
     Say("Offering " + Rules.OfferText(S.Offer)); SendState();
   }
@@ -77,7 +77,15 @@ public partial class AppCore {
   void FetchFiles() {   // the mouse arrived here: pull the other PC's copied files
     var o = S.PeerOffer;
     if (!C.Files || o == null || o.Id == "" || o.Id == S.FetchedId || Files.Status == "busy" || S.PeerAddr == null) return;
-    S.FetchedId = o.Id; S.FileErr = false; S.FileMsg = "Getting " + Rules.OfferText(o) + " from " + PeerLabel + "...";
+    S.FetchedId = o.Id; S.FileErr = false;
+    // fetched before (DeskGlide restarted, or the other PC offered the same files again) and still here unchanged: paste
+    // those instead of fetching gigabytes again. ponytail: measured on the UI thread, as the sender does when they're copied
+    if (Rules.AlreadyFetched(C, o)) {
+      PasteFiles(C.FetchedPaths.ToArray());
+      S.FileMsg = "Already received: " + string.Join(", ", S.FileSaved.Select(Path.GetFileName)) + " (copy them again on " + PeerLabel + " after changing them to get a fresh copy).";
+      Say(S.FileMsg); return;
+    }
+    S.FetchSig = Rules.OfferSig(o); S.FileMsg = "Getting " + Rules.OfferText(o) + " from " + PeerLabel + "...";
     Say("Fetching " + Rules.OfferText(o));
     Files.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, O.DropDir, (long)C.FileLimitMB << 20, AskReverse());
   }
@@ -88,14 +96,18 @@ public partial class AppCore {
     Files.Status = "";
     if (st == "cancelled") { S.FileErr = false; S.FileMsg = "Cancelled. Copy the files again on " + PeerLabel + " to get them."; Say("File transfer cancelled."); return; }
     if (st != "ok") { S.FileErr = true; S.FileMsg = "Couldn't get the files: " + Unerror(st); Say(S.FileMsg, "error"); return; }
-    S.FileSaved = Files.Result ?? new string[0];
-    var sc = new System.Collections.Specialized.StringCollection(); sc.AddRange(S.FileSaved);
-    S.Pasted = string.Join("|", S.FileSaved);
-    try { var dob = new System.Windows.Forms.DataObject(); dob.SetFileDropList(sc); WinClip.SetDataObject(dob, true, 30, 100); }
-    catch { Say("The files are in " + O.DropDir + ", but the clipboard was busy."); }
+    PasteFiles(Files.Result ?? new string[0]);
+    C.FetchedSig = S.FetchSig; C.FetchedPaths = S.FileSaved.ToList(); SaveConfig();   // fetched once: not again after a restart
     string names = string.Join(", ", S.FileSaved.Select(Path.GetFileName));
     S.FileErr = false; S.FileMsg = "Ready to paste: " + names + ". Saved in " + O.DropDir + ".";
     Say("Files ready to paste (Ctrl+V): " + names, "info");
+  }
+
+  void PasteFiles(string[] paths) {   // on the clipboard for Ctrl+V; S.Pasted: not offered back to the other PC
+    S.FileSaved = paths; S.Pasted = string.Join("|", paths);
+    var sc = new System.Collections.Specialized.StringCollection(); sc.AddRange(paths);
+    try { var dob = new System.Windows.Forms.DataObject(); dob.SetFileDropList(sc); WinClip.SetDataObject(dob, true, 30, 100); }
+    catch { Say("The files are in " + O.DropDir + ", but the clipboard was busy."); }
   }
 
   // The Files card's text

@@ -143,6 +143,7 @@ public static partial class SelfTest {
     var v3 = Msg(PA, "PC-A"); foreach (string p in new[] { "ver", "kh", "sn", "mi", "mo" }) v3.Remove(p); v3["st"] = 99;
     Check(Rules.MergeSettings(PB, v3) && PB.KmHost == "PC-B", "DeskGlide 3 message cleared the keyboard PC");
     Check(Ps.Int(Msg(PA, "PC-A")["ver"]) == 5, "state message has ver 5");
+    Check(Ps.StrList(Msg(PA, "PC-A")["cx"]).Contains("log"), "DeskGlide 6 abilities announced in cx");
     // DeskGlide Link settings: on/off and lock sync are shared; a DeskGlide 4 message (no lk) keeps ours
     PA.Link = true; PA.LockSync = true; PB.Link = false; PA.SyncAt = 800;
     Check(Rules.MergeSettings(PB, Msg(PA, "PC-A")) && PB.Link && PB.LockSync, "Link on and lock sync synced");
@@ -167,6 +168,7 @@ public static partial class SelfTest {
     S.Offer = o; PA.Files = true; var fm = Msg(PA, "PC-A");
     string mb = 3.0.ToString("0.0", CultureInfo.CurrentCulture);   // sizes in the user's number format
     Check(Ps.Str(fm["fo"]?["id"]) == "ab12" && Rules.OfferText(FileOffer.From(fm["fo"])) == "4 items: report.pdf, Photos, b.txt, ... (" + mb + " MB)", "file offer in the state message");
+    S.Offer.W = 638000000000000000; Check(FileOffer.From(Msg(PA, "PC-A")["fo"]).W == S.Offer.W && FileOffer.From(Json("{\"id\":\"x\",\"n\":1,\"b\":5}")).W == 0, "file offer: write time sent; 0 from 5.x");
     PA.Files = false; Check(Msg(PA, "PC-A")["fo"] == null, "no file offer while file copy is off");
     S.Offer = null; Check(Rules.OfferText(Rules.FileOffer("x", new[] { @"C:\a.txt" }, 100)) == "a.txt (1 KB)", "offer text, one file");
 
@@ -206,6 +208,40 @@ public static partial class SelfTest {
 
     using (var bmp = Dg.DrawIcon(16, 1)) Check(bmp.GetPixel(4, 7).R < 60 && bmp.GetPixel(11, 7).R > 100, "icon: this PC half highlighted");
     using (var bmp = Dg.DrawIcon(16, 2)) Check(bmp.GetPixel(4, 7).R > 100 && bmp.GetPixel(11, 7).R < 60, "icon: other PC half highlighted");
+  }
+
+  // the previous log kept; Copy diagnostics without keys; a file offer fetched once, and again once it changed
+  static void DiagChecks() {
+    string d = Path.Combine(Tmp, "diag"), log = Path.Combine(d, "deskglide.log"), old = Path.Combine(d, "deskglide.old.log");
+    Directory.CreateDirectory(d);
+    AppCore.RotateLog(log, old); Check(!File.Exists(old), "log rotation: no log yet, nothing kept");
+    File.WriteAllText(log, "first start"); AppCore.RotateLog(log, old); File.WriteAllText(log, "second start"); AppCore.RotateLog(log, old);
+    Check(!File.Exists(log) && File.ReadAllText(old) == "second start", "log rotation: the previous log kept, the older one replaced");
+    File.WriteAllText(log, "a\nb\nc\n"); Check(Rules.Tail(log, 100) == "a\nb\nc\n" && Rules.Tail(log, 3) == "[the first 1 KB left out]\r\nc\n" && Rules.Tail(Path.Combine(d, "none"), 9) == null, "log tail: whole lines, missing = null");
+
+    var core = new AppCore(new AppOptions { ConfigDir = d, DataDir = d, DropDir = d, Name = "PC-A" }, null) { C = new Config { Peer = "PC-B", Key = B64(Pk), AdminKey = "c3ZjLWtleS1zZWNyZXQ=", KmHost = "PC-A" } };
+    core.S.Key = Pk; core.S.AdminKey = Convert.FromBase64String(core.C.AdminKey);
+    core.Say("leaked " + B64(Pk));
+    string dg = core.Diagnostics();
+    Check(dg.Contains("DeskGlide " + AppCore.Version) && dg.Contains("Windows ") && dg.Contains("PC-B, not found") && dg.Contains("Admin control: ") && dg.Contains("\"kmHost\":\"PC-A\""), "diagnostics: version, Windows, the other PC, admin control, settings");
+    Check(!dg.Contains(B64(Pk)) && !dg.Contains("c3ZjLWtleS1zZWNyZXQ=") && !dg.Contains("dpapi:") && dg.Contains("leaked [key]") && !M(Rules.SafeSettings(core.C), "\"(key|adminKey)\""), "diagnostics: no key material");
+    Check(core.GetPeerLog() is { } gm && M(gm, "^Pair with PC-B"), "peer log: not while the other PC is offline");
+    core.S.PeerAddr = IPAddress.Loopback; core.S.PeerSeen = DateTime.UtcNow;
+    Check(core.GetPeerLog() is { } g5 && M(g5, "PC-B needs DeskGlide 6") && !core.PeerLogBusy, "peer log: a 5.x PC (no 'log' in cx) isn't asked");
+
+    // fetch once: same offer (new id) and the saved files unchanged = paste them; another size or write time, or a file gone = fetch
+    string a = Path.Combine(d, "big.bin"), f = Path.Combine(d, "Photos"); File.WriteAllBytes(a, new byte[1000]); Directory.CreateDirectory(f); File.WriteAllText(Path.Combine(f, "p.txt"), "12345");
+    var c = new Config(); var o = Rules.FileOffer("id1", new[] { @"C:\x\big.bin", @"C:\x\Photos" }, 1005, 42);
+    Check(!Rules.AlreadyFetched(c, o), "fetch once: nothing fetched yet");
+    c.FetchedSig = Rules.OfferSig(o); c.FetchedPaths = new() { a, f };
+    var again = Rules.FileOffer("id2", new[] { @"D:\y\big.bin", @"D:\y\Photos" }, 1005, 42);
+    Check(Rules.AlreadyFetched(c, again), "fetch once: offered again with a new id, files still here: not fetched");
+    Check(!Rules.AlreadyFetched(c, Rules.FileOffer("id3", new[] { "big.bin", "Photos" }, 1006, 42)) && !Rules.AlreadyFetched(c, Rules.FileOffer("id3", new[] { "big.bin", "Photos" }, 1005, 43)), "fetch once: changed on the other PC (size or write time): fetched");
+    Check(!Rules.AlreadyFetched(c, Rules.FileOffer("id3", new[] { "big.bin", "Other" }, 1005, 42)), "fetch once: other files: fetched");
+    File.WriteAllBytes(a, new byte[999]); Check(!Rules.AlreadyFetched(c, again), "fetch once: the saved copy changed size here: fetched");
+    File.WriteAllBytes(a, new byte[1000]); File.Delete(a); Check(!Rules.AlreadyFetched(c, again), "fetch once: a saved file deleted: fetched");
+    string cp = Path.Combine(d, "config.json"); c.Save(cp); var c2 = Config.Load(cp, "PC-A");
+    Check(c2.FetchedSig == c.FetchedSig && c2.FetchedPaths.Count == 2 && c2.FetchedPaths[0] == a, "fetch once: remembered across a restart (config.json)");
   }
 
   // config.json: new installs, upgrades from DeskGlide 2 and 3, round trip, DPAPI-protected keys. A temp copy only.

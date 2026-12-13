@@ -16,7 +16,7 @@ public partial class AppCore {
   public readonly string Name;   // this PC's name ($env:COMPUTERNAME)
   public Config C;
   public readonly AppState S = new();
-  public readonly string CfgPath, MutedPath, LogPath;   // muted.txt: apps we muted, so a crash or kill doesn't leave them muted
+  public readonly string CfgPath, MutedPath, LogPath, OldLogPath;   // muted.txt: apps we muted, so a crash or kill doesn't leave them muted; old: the previous start's log
   public string TrayText = "DeskGlide";                // the tray icon's tooltip (63 characters at most)
 
   public event Action<string, string> Said;   // (log line, kind): kind "" = log only, "error" / "info" = also a balloon (info: pairing succeeded, files ready)
@@ -30,6 +30,7 @@ public partial class AppCore {
   public AppCore(AppOptions o, EventWaitHandle showEvent) {
     O = o; Name = o.Name; showEvt = showEvent;
     CfgPath = Path.Combine(o.ConfigDir, "config.json"); MutedPath = Path.Combine(o.ConfigDir, "muted.txt"); LogPath = Path.Combine(o.ConfigDir, "deskglide.log");
+    OldLogPath = Path.Combine(o.ConfigDir, "deskglide.old.log");
   }
 
   // ---------- log ----------
@@ -62,6 +63,7 @@ public partial class AppCore {
   public void Start() {
     Directory.CreateDirectory(O.ConfigDir);
     C = Config.Load(CfgPath, Name); S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;   // known from before a restart
+    RotateLog(LogPath, OldLogPath);
     File.WriteAllText(LogPath, "DeskGlide " + Version + " started " + DateTime.Now.ToString(CultureInfo.InvariantCulture) + (O.DryRun ? " [dry run]" : "") + "\r\n");
     SaveConfig();   // writes the upgraded format
     Dg.AppId("DeskGlide");
@@ -71,7 +73,7 @@ public partial class AppCore {
     udp.Client.IOControl(-1744830452, new byte[4], null);   // SIO_UDP_CONNRESET off: ignore ICMP "port unreachable"
     Dg.StartAudio(O.AudioPort);
     S.MsgWin = new MsgWin(); if (O.Shot == null) ApplyHotkeys();
-    S.MsgWin.ListenClipboard(); Files.Key = S.Key; Files.Serve(O.Port + 1);   // files: TCP on the control port + 1
+    S.MsgWin.ListenClipboard(); Files.Key = S.Key; Files.LogProvider = LogForPeer; Files.Serve(O.Port + 1);   // files: TCP on the control port + 1
     S.Screen = C.ScreenName != "" ? C.ScreenName : Name;
     if (C.Key != "") S.Key = Convert.FromBase64String(C.Key);
     if (C.AdminKey != "") S.AdminKey = Convert.FromBase64String(C.AdminKey);
@@ -128,7 +130,7 @@ public partial class AppCore {
       if (C.PeerAddress != "" && S.FixedIp == null) ResolvePeer();
     }
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
-    PollFetch(); PollClip(); Files.Key = S.Key;
+    PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();

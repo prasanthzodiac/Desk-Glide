@@ -75,5 +75,22 @@ public static partial class SelfTest {
     Check(Leftovers() == 0, "reverse transfer: no leftovers");
     Check(!Clip.Offer("png", new byte[Clip.Max + 1]) && Clip.OfferId == "", "clip: over the cap not offered");
     Files.Offer(null);
+
+    // the other PC's log (DeskGlide 6, "log:"): the logs' tails and the settings, never the keys; "gone" without it, as 5.x answers
+    string Err(Func<byte[]> f) { try { f(); return "ok"; } catch (Exception e) { return e.Message; } }
+    string lk = "";
+    Files.LogProvider = null; Check(Err(() => Clip.Get("127.0.0.1", fport, pk, "log:", null, out lk)) == "gone", "log: a PC that doesn't send it answers gone");
+    var lc = new AppCore(new AppOptions { ConfigDir = Path.Combine(Tmp, "logpc"), Name = "PC-B" }, null) { C = new Config { Peer = "PC-A", Key = B64(pk), AdminKey = "c3ZjLWtleS1zZWNyZXQ=" } };
+    Directory.CreateDirectory(lc.O.ConfigDir);
+    File.WriteAllText(lc.LogPath, string.Concat(Enumerable.Repeat("filler line of the current log\r\n", 20000)) + "leaked " + B64(pk) + "\r\nnewest line\r\n");
+    File.WriteAllText(lc.OldLogPath, "line from the previous start\r\n");
+    Files.LogProvider = lc.LogForPeer;
+    string lt = Encoding.UTF8.GetString(Clip.Get("127.0.0.1", fport, pk, "log:", null, out lk));
+    Check(lk == "log" && lt.Contains("newest line") && lt.Contains("line from the previous start") && lt.Contains("\"peer\":\"PC-A\"") && lt.Contains("left out"), "log: current (its tail) and previous log, settings");
+    Check(!lt.Contains(B64(pk)) && !lt.Contains("c3ZjLWtleS1zZWNyZXQ=") && lt.Contains("leaked [key]") && lt.Length < 600 << 10, "log: no key material, capped");
+    Check(M(Err(() => Clip.Get("127.0.0.1", fport, k2, "log:", null, out lk)), "^the connection closed|not paired"), "log: refused without the pairing key");
+    tk = Files.NewTicket(); Files.Reverse("127.0.0.1", fport, tk);
+    Check(Err(() => Clip.Get("127.0.0.1", closed, pk, "log:", tk, out lk)) == "ok", "log: the other PC connects out when it can't be reached");
+    Files.LogProvider = null;
   }
 }

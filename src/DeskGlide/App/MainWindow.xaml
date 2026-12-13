@@ -308,7 +308,7 @@
       </Grid>
     </ScrollViewer>
     <DockPanel Grid.Row="2" Margin="2,6,2,0">
-      <TextBlock DockPanel.Dock="Right" FontSize="12.5"><Hyperlink x:Name="OpenLog" Foreground="{DynamicResource Accent}">Open log</Hyperlink><Run Text="     "/><Hyperlink x:Name="Help" Foreground="{DynamicResource Accent}">Help and README</Hyperlink></TextBlock>
+      <TextBlock DockPanel.Dock="Right" FontSize="12.5"><Hyperlink x:Name="PeerLog" Foreground="{DynamicResource Accent}"><Run x:Name="PeerLogText"/></Hyperlink><Run x:Name="PeerLogGap"/><Hyperlink x:Name="CopyDiag" Foreground="{DynamicResource Accent}">Copy diagnostics</Hyperlink><Run Text="     "/><Hyperlink x:Name="OpenLog" Foreground="{DynamicResource Accent}">Open log</Hyperlink><Run Text="     "/><Hyperlink x:Name="Help" Foreground="{DynamicResource Accent}">Help and README</Hyperlink></TextBlock>
       <TextBlock FontSize="12.5"><Run x:Name="Ver" Foreground="{DynamicResource Fg2}"/><Run Text="     "/><Hyperlink x:Name="UpdateLink" Foreground="{DynamicResource Accent}"><Run x:Name="UpdateText"/></Hyperlink></TextBlock>
     </DockPanel>
   </Grid>

@@ -36,6 +36,8 @@ public class Config {
   public bool PeerAdmin;
   public int PeerIn;
   public Dictionary<string, int> PeerInputs = Ps.Map();
+  public string FetchedSig = "";                      // DeskGlide 6: the last file offer fetched (Rules.OfferSig) and where it was saved, so
+  public List<string> FetchedPaths = new();           // a restart or the same offer again pastes those instead of fetching them again
   public JsonObject Extra = new();   // unknown properties, kept as they were
 
   static readonly FieldInfo[] Props = Array.FindAll(typeof(Config).GetFields(), f => f.Name != nameof(Extra));
@@ -71,20 +73,22 @@ public class Config {
     throw new NotSupportedException(t.Name);
   }
 
+  // The known properties as config.json has them, the keys still in plain text (Save protects them; Rules.SafeSettings drops them)
+  public JsonObject Json() {
+    var o = new JsonObject();
+    foreach (var f in Props) o[JsonName(f)] = f.GetValue(this) switch {
+      null => null,
+      string s => JsonValue.Create(s), int i => JsonValue.Create(i), long l => JsonValue.Create(l), bool b => JsonValue.Create(b),
+      Dictionary<string, int> d => Ps.Obj(d), Dictionary<string, string> d => Ps.Obj(d), List<string> l => Ps.Arr(l),
+      _ => throw new NotSupportedException(f.Name)
+    };
+    return o;
+  }
+
   // The pairing key goes to disk only encrypted for this Windows user (DPAPI). Atomic: a crash never leaves half a file.
   public void Save(string path) {
     Directory.CreateDirectory(Path.GetDirectoryName(path));
-    var o = new JsonObject();
-    foreach (var f in Props) {
-      object v = f.GetValue(this);
-      if (f.Name == nameof(Key) || f.Name == nameof(AdminKey)) v = Protect((string)v);
-      o[JsonName(f)] = v switch {
-        null => null,
-        string s => JsonValue.Create(s), int i => JsonValue.Create(i), long l => JsonValue.Create(l), bool b => JsonValue.Create(b),
-        Dictionary<string, int> d => Ps.Obj(d), Dictionary<string, string> d => Ps.Obj(d), List<string> l => Ps.Arr(l),
-        _ => throw new NotSupportedException(f.Name)
-      };
-    }
+    var o = Json(); o["key"] = Protect(Key); o["adminKey"] = Protect(AdminKey);
     foreach (var kv in Extra) o[kv.Key] = kv.Value?.DeepClone();
     // UTF-8 with a BOM, as PowerShell 5.1's Set-Content -Encoding UTF8: DeskGlide 5.x reads it back correctly
     // relaxed escaping: a local file, not HTML, so "Ctrl+Alt+Right" stays readable instead of "Ctrl+Alt..."

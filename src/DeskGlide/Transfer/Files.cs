@@ -8,12 +8,14 @@ public static class Files {
   public static volatile string[] OfferPaths;
   public static volatile byte[] Key;            // the pairing key
   public static volatile string ServeError = "";
+  public static volatile Func<byte[]> LogProvider;   // DeskGlide 6: this PC's log for the other PC's "log:" request; null = "gone", as 5.x answers
   // Total bytes of the files (folders walked), or -1 if over limit. ponytail: walks on the caller's thread, stops at the limit
-  public static long Measure(string[] paths, long limit) {
-    long n = 0;
+  public static long Measure(string[] paths, long limit) { return Measure(paths, limit, out _); }
+  public static long Measure(string[] paths, long limit, out long newest) {   // newest: the latest write time, UTC ticks
+    long n = 0; newest = 0;
     foreach (var p in paths) {
-      if (File.Exists(p)) n += new FileInfo(p).Length;
-      else if (Directory.Exists(p)) foreach (var f in new DirectoryInfo(p).EnumerateFiles("*", SearchOption.AllDirectories)) { n += f.Length; if (n > limit) return -1; }
+      if (File.Exists(p)) { var fi = new FileInfo(p); n += fi.Length; newest = Math.Max(newest, fi.LastWriteTimeUtc.Ticks); }
+      else if (Directory.Exists(p)) foreach (var f in new DirectoryInfo(p).EnumerateFiles("*", SearchOption.AllDirectories)) { n += f.Length; newest = Math.Max(newest, f.LastWriteTimeUtc.Ticks); if (n > limit) return -1; }
       if (n > limit) return -1;
     }
     return n;
@@ -91,6 +93,11 @@ public static class Files {
     byte[] k = Dg.SessionKey(Key, "files", Cat(nr, ns)); long rx = 0, tx = 0;
     string id = Encoding.UTF8.GetString(ReadFrame(s, k, 'R', rx++));   // a PC without the pairing key fails here, before anything is sent
     if (id.StartsWith("clip:")) { Clip.Serve(s, k, id.Substring(5), ref tx); return; }   // text or a picture (DeskGlide Link)
+    if (id == "log:") {   // DeskGlide 6 ('log' in cx): this PC's log, for "Get <this PC>'s log" on the other PC
+      byte[] lg = null; try { lg = LogProvider?.Invoke(); } catch { }
+      if (lg == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "log", lg, ref tx);
+      return;
+    }
     string[] paths = OfferPaths;
     if (paths == null || id != OfferId) { WriteFrame(s, k, 'S', tx++, Encoding.UTF8.GetBytes("gone"), 0, 4); return; }
     var list = new List<KeyValuePair<string, string>>(); var m = new StringBuilder();   // relative path -> full path

@@ -99,8 +99,18 @@ public static class Rules {
     if (b >= 1L << 20) return string.Format(CultureInfo.CurrentCulture, "{0:0.0} MB", b / (double)(1L << 20));
     return string.Format(CultureInfo.CurrentCulture, "{0:0} KB", Math.Ceiling(b / 1024.0));
   }
-  public static FileOffer FileOffer(string id, string[] paths, long bytes) {
-    return new FileOffer { Id = id, N = paths.Length, B = bytes, Names = paths.Take(3).Select(p => Path.GetFileName(p.TrimEnd('\\'))).Select(n => n.Length > 60 ? n.Substring(0, 60) : n).ToArray() };
+  public static FileOffer FileOffer(string id, string[] paths, long bytes, long newest = 0) {
+    return new FileOffer { Id = id, N = paths.Length, B = bytes, W = newest, Names = paths.Take(3).Select(p => Path.GetFileName(p.TrimEnd('\\'))).Select(n => n.Length > 60 ? n.Substring(0, 60) : n).ToArray() };
+  }
+  // What identifies an offer across restarts and re-offers (its id is new each time): how many, total bytes, newest write
+  // time (0 from 5.x: then names and sizes only) and the names it carries. '|' can't be in a file name.
+  public static string OfferSig(FileOffer o) { return o.N + "|" + o.B + "|" + o.W + "|" + string.Join("|", o.Names); }
+  // The offer was fetched before and what was saved then is all still there, adding up to the same bytes: paste that, don't
+  // fetch it again. A file changed on the other PC (another size or write time) is a new signature, so it is fetched.
+  public static bool AlreadyFetched(Config c, FileOffer o) {
+    if (o == null || c.FetchedSig == "" || c.FetchedSig != OfferSig(o) || c.FetchedPaths.Count == 0) return false;
+    if (!c.FetchedPaths.All(p => File.Exists(p) || Directory.Exists(p))) return false;
+    try { return Files.Measure(c.FetchedPaths.ToArray(), long.MaxValue) == o.B; } catch { return false; }
   }
   public static string OfferText(FileOffer o) {   // "report.pdf", "3 items: a, b, c", with the size
     if (o == null) return "";
@@ -160,6 +170,21 @@ public static class Rules {
     return o;
   }
 
+  // ---------- diagnostics ----------
+  // The settings, without the pairing keys: for Copy diagnostics and the log sent to the other PC
+  public static string SafeSettings(Config c) { var o = c.Json(); o.Remove("key"); o.Remove("adminKey"); return o.ToJsonString(); }
+  // The last max bytes of a text file, from its first whole line; null if it can't be read (missing, or no permission)
+  public static string Tail(string path, int max) {
+    try {
+      using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+      long from = Math.Max(0, fs.Length - max); fs.Position = from;
+      var b = new byte[fs.Length - from]; int n = fs.ReadAtLeast(b, b.Length, false);
+      string t = Encoding.UTF8.GetString(b, 0, n);
+      if (from > 0) { int nl = t.IndexOf('\n'); t = "[the first " + SizeText(from) + " left out]\r\n" + t.Substring(nl + 1); }
+      return t;
+    } catch { return null; }
+  }
+
   // ---------- the state message (control channel) ----------
   // h is for DeskGlide 2 peers (it had a per-PC headphones flag); ly is DeskGlide's layout; l is Synergy's, from the server
   // DeskGlide 4 adds ver, sn (screen name), kh (the PC the keyboard and mouse are plugged into),
@@ -169,6 +194,9 @@ public static class Rules {
   // picture copied here: { id; k = 'text' or 'png'; b = bytes }). DeskGlide 5.2 adds as (admin control: this PC's service
   // receives the keyboard and mouse) and, in their own messages, adm (pairing that service: offer, answer, done). 5.3 adds,
   // in their own messages, rv (connect out to here for a transfer); 5.3.3 adds oc (VB-Cable is this PC's default speaker).
+  // DeskGlide 6 adds cx (what this PC can do beyond 5.3, by name: 'log' = sends its log on the file port, request "log:")
+  // and w in fo (the files' newest write time). The other PC uses an ability only if its cx names it.
+  public static readonly string[] Caps = { "log" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -177,7 +205,8 @@ public static class Rules {
       ["ver"] = Proto, ["sn"] = s.Screen, ["kh"] = cfg.KmHost, ["mi"] = Ps.Obj(cfg.Inputs), ["mo"] = Ps.Arr(cfg.MonOff),
       ["hk"] = Ps.NowMs - s.Hk < 10000 ? s.Hk : 0, ["ha"] = s.HkTo,
       ["fo"] = cfg.Files ? s.Offer?.Json() : null, ["mc"] = cfg.Mic, ["vc"] = s.Cable >= 0,
-      ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable
+      ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable,
+      ["cx"] = Ps.Arr(Caps)
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

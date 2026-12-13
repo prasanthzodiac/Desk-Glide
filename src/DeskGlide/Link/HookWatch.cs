@@ -5,6 +5,7 @@ namespace DeskGlide;
 // nothing, and with no input nothing happens. (Probes don't work: Windows drops zero-distance moves before the hooks.)
 public class HookWatch {
   public const int Grace = 200;
+  public const int Repeat = 10000;   // missing again this soon after a reinstall: really being removed (Link logs only then)
   long raw, hook, hookAt, since = -1;
   public HookWatch(long rawCount, long hookCount, long now) { raw = rawCount; hook = hookCount; hookAt = now; }
   public bool Tick(long rawCount, long hookCount, long now) {   // true = reinstall the hook

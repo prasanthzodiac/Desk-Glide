@@ -57,5 +57,6 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] app logic ported: settings, control channel, pairing, monitor, sound, files and clipboard, Link, hotkeys, updater,
       install/uninstall, admin control setup (src/DeskGlide/App, Admin/AdminClient.cs); runs headless
 - [x] window and tray ported (App/MainWindow.xaml, Tray.cs; `--shot <png> [--theme light]` renders the window safely beside a running copy)
-- [ ] self-test ported and passing
+- [x] self-test ported and passing (310 checks)
+- [x] Phase 1: other PC's log, previous log kept, Copy diagnostics, fetch once, quieter hook watchdog
 - [ ] tested on both PCs

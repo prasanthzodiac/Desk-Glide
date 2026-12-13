@@ -24,10 +24,10 @@ public class AppState {
   public string Code = "", MyAddrs = "", PairErr = "", AddrErr = ""; public DateTime PairStart = DateTime.UtcNow; public DateTime? UnpairAt, VolAt;
   public int Wiz; public bool WizDone;                // the window's setup guide: its step (0 = closed), and that it was closed once
   public int IconState = 3;                           // 0 unknown, 1 mouse here, 2 mouse there, 3 paused or not paired
-  public int PeerVer; public string PeerScreen = "";
+  public int PeerVer; public string PeerScreen = ""; public List<string> PeerCx = new();   // PeerCx: what it can do beyond 5.3 ('cx')
   public UpdateJob Upd; public NewerRelease Newer; public string UpdMsg = ""; public DateTime StartedAt = DateTime.UtcNow;
   public int Cable = -1; public DateTime CableAt = DateTime.MinValue; public bool PeerCable; public string OutName = ""; public bool OutCable, PeerOutCable;
-  public FileOffer Offer, PeerOffer; public string FetchedId = "", Pasted = "", FileMsg = ""; public bool FileErr; public string[] FileSaved = new string[0];
+  public FileOffer Offer, PeerOffer; public string FetchedId = "", FetchSig = "", Pasted = "", FileMsg = ""; public bool FileErr; public string[] FileSaved = new string[0];
   public long Hk, HkSeen; public string HkTo = ""; public bool? LastSa; public string HkErr = ""; public MsgWin MsgWin;
   public List<MonInfo> Mons = new(); public DateTime MonAt = DateTime.MinValue;
   public Link Link; public DateTime LinkAt = DateTime.MinValue; public string LinkWant;
@@ -50,12 +50,13 @@ public class UpdateJob { public string Stage, Dir; public Job Job; }
 public class AdminPending { public string Id, Check; public byte[] Key, Mine; public DateTime At; }
 
 // Files on the clipboard, as offered in the state message ('fo'): small, so it fits; the names are only for the window
+// W (DeskGlide 6, 'w'): the newest write time of the files (UTC ticks), so an edit that keeps the size still reads as new; 0 from 5.x
 public class FileOffer {
-  public string Id = ""; public int N; public long B; public string[] Names = new string[0];
-  public JsonObject Json() { return new JsonObject { ["id"] = Id, ["n"] = N, ["b"] = B, ["names"] = Ps.Arr(Names) }; }
+  public string Id = ""; public int N; public long B, W; public string[] Names = new string[0];
+  public JsonObject Json() { return new JsonObject { ["id"] = Id, ["n"] = N, ["b"] = B, ["names"] = Ps.Arr(Names), ["w"] = W }; }
   public static FileOffer From(JsonNode n) {
     if (!Ps.Bool(n) || n is not JsonObject o) return null;
-    return new FileOffer { Id = Ps.Str(o["id"]), N = Ps.Int(o["n"]), B = Ps.Long(o["b"]), Names = Ps.StrList(o["names"]).ToArray() };
+    return new FileOffer { Id = Ps.Str(o["id"]), N = Ps.Int(o["n"]), B = Ps.Long(o["b"]), W = Ps.Long(o["w"]), Names = Ps.StrList(o["names"]).ToArray() };
   }
 }
 // Text or a picture copied, as offered in the state message ('co'): k = "text" or "png"

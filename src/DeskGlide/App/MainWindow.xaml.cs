@@ -97,6 +97,8 @@ public partial class MainWindow : Window {
     Commit(HkMe, core.SetHotkeyMe); OnEnter(HkMe, core.SetHotkeyMe);
     Commit(PanicKey, core.SetPanicKey); OnEnter(PanicKey, core.SetPanicKey);
     Click(OpenLog, core.OpenLog);
+    Click(CopyDiag, core.CopyDiagnostics);
+    Click(PeerLog, () => Tell(core.GetPeerLog()));
     Click(UpdateLink, core.StartUpdate);
     Click(Help, core.OpenHelp);
     Picked(LayLeft, () => core.SetLayout("left")); Picked(LayRight, () => core.SetLayout("right"));
@@ -259,6 +261,8 @@ public partial class MainWindow : Window {
 
     // update (footer)
     UpdateText.Text = core.UpdateText(); UpdateLink.IsEnabled = S.Newer != null && S.Upd == null;
+    PeerLogText.Text = !paired ? "" : core.PeerLogBusy ? "Getting " + peer + "'s log..." : "Get " + peer + "'s log"; PeerLogGap.Text = paired ? "     " : "";
+    PeerLog.IsEnabled = !core.PeerLogBusy;
 
     // files
     FilesToggle.IsChecked = C.Files; bool fetching = Files.Status == "busy";
