@@ -712,6 +712,8 @@ if ($Test) {
   Check ((Pull $k2 ([Files]::OfferId) 1GB) -match 'not paired') 'transfer with the wrong key not refused'
   Check ((Pull $pk 'other-id' 1GB) -match 'no longer offers') 'transfer of an old offer not refused'
   Check ((Pull $pk ([Files]::OfferId) 100) -match 'larger than the limit') 'receiver limit not applied'
+  [Files]::Fetch('127.0.0.1', $fport, $pk, ([Files]::OfferId), $dst, 1GB); [Files]::Cancel(); $t0 = Get-Date; while ([Files]::Status -eq 'busy' -and ((Get-Date) - $t0).TotalSeconds -lt 15) { Start-Sleep -Milliseconds 50 }
+  Check ([Files]::Status -eq 'cancelled' -and -not (Get-ChildItem $dst -Force -Filter '.incoming-*') -and -not (Test-Path "$dst\Photos")) "cancelled transfer: $([Files]::Status), nothing left behind"
   $st = Pull $pk ([Files]::OfferId) 1GB; $got = @([Files]::Result)
   Check ($st -eq 'ok' -and $got.Count -eq 2 -and $got[0] -eq "$dst\report (2).pdf" -and $got[1] -eq "$dst\Photos") "transfer: $st $($got -join ',')"
   Check ([Dg]::Hex([IO.File]::ReadAllBytes("$dst\report (2).pdf")) -eq [Dg]::Hex($big) -and (Get-Content "$dst\Photos\2026\a.txt") -eq 'one' -and (Test-Path "$dst\Photos\2026\empty") -and -not (Get-ChildItem $dst -Filter '.incoming*')) 'transfer: contents, empty folder, no leftovers'
@@ -1356,7 +1358,12 @@ function Check-Clipboard {   # the clipboard changed: offer copied files (and wi
     elseif ((Link-Used) -and ((Get-Date) - $S.clipSetAt).TotalSeconds -gt 1) {   # not the change DeskGlide just made
       if ([Windows.Forms.Clipboard]::ContainsText()) { $text = [Windows.Forms.Clipboard]::GetText() } elseif ([Windows.Forms.Clipboard]::ContainsImage()) { $img = [Windows.Forms.Clipboard]::GetImage() }
     } elseif (Link-Used) { return }
-  } catch { return }   # busy: next change
+  } catch {   # another app is holding the clipboard: look again on the next ticks, for up to 3 s
+    if (-not $S.clipBusyAt) { $S.clipBusyAt = Get-Date }
+    if (((Get-Date) - $S.clipBusyAt).TotalSeconds -lt 3) { [MsgWin]::ClipChanged = $true } else { $S.clipBusyAt = $null }
+    return
+  }
+  $S.clipBusyAt = $null
   Offer-Clip $text $img
   if (-not $C.files) { return }
   if (($list -join '|') -eq $S.pasted -and $list.Count) { return }   # the files DeskGlide just put there
@@ -1395,10 +1402,12 @@ function Poll-Clip {
   if ($st -ne 'ok') { if ($st -ne 'error: gone') { Say "Couldn't get the clipboard from $(Peer-Label): $($st -replace '^error: ')" }; return }
   $b = [Clip]::Result; $S.clipSetAt = Get-Date
   try {
-    if ([Clip]::ResultKind -eq 'png') { [Windows.Forms.Clipboard]::SetImage([Drawing.Image]::FromStream((New-Object IO.MemoryStream (, $b)))) }
-    else { [Windows.Forms.Clipboard]::SetText([Text.Encoding]::UTF8.GetString($b)) }
+    $d = if ([Clip]::ResultKind -eq 'png') { [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, $b))) } else { [Text.Encoding]::UTF8.GetString($b) }
+    [Windows.Forms.Clipboard]::SetDataObject($d, $true, 30, 100)   # another app may be holding the clipboard: keep trying for 3 s
     Say "Clipboard from $(Peer-Label): $(if ([Clip]::ResultKind -eq 'png') { 'a picture' } else { 'text' }), $(Size-Text $b.Length)."
-  } catch { Say "The clipboard was busy; copy it again on $(Peer-Label)." }
+  } catch {   # forget it was fetched, so the next time the mouse comes here gets it again (copying the same thing again there sends nothing new)
+    $S.clipGot = ''; Say "The clipboard here was busy. Move the mouse to $(Peer-Label) and back to get it again." error
+  }
 }
 
 # ---------- DeskGlide Link: start and stop the engine, hand it the settings, follow where it says the mouse is ----------
@@ -1458,11 +1467,12 @@ function Poll-Fetch {
   $st = [Files]::Status
   if ($st -eq '' -or $st -eq 'busy') { return }
   [Files]::Status = ''
+  if ($st -eq 'cancelled') { $S.fileErr = $false; $S.fileMsg = "Cancelled. Copy the files again on $(Peer-Label) to get them."; Say 'File transfer cancelled.'; return }
   if ($st -ne 'ok') { $S.fileErr = $true; $S.fileMsg = "Couldn't get the files: $($st -replace '^error: ')"; Say $S.fileMsg error; return }
   $S.fileSaved = @([Files]::Result)
   $sc = New-Object Collections.Specialized.StringCollection; foreach ($p in $S.fileSaved) { [void]$sc.Add($p) }
   $S.pasted = $S.fileSaved -join '|'
-  try { [Windows.Forms.Clipboard]::SetFileDropList($sc) } catch { Say "The files are in $DropDir, but the clipboard was busy." }
+  try { $do = New-Object Windows.Forms.DataObject; $do.SetFileDropList($sc); [Windows.Forms.Clipboard]::SetDataObject($do, $true, 30, 100) } catch { Say "The files are in $DropDir, but the clipboard was busy." }
   $S.fileErr = $false; $S.fileMsg = "Ready to paste: $(($S.fileSaved | % { Split-Path $_ -Leaf }) -join ', '). Saved in $DropDir."
   Say "Files ready to paste (Ctrl+V): $(($S.fileSaved | % { Split-Path $_ -Leaf }) -join ', ')" info
 }
@@ -1980,7 +1990,9 @@ $xaml = @'
               <TextBlock Style="{StaticResource Sub}" Text="Copy files or folders, move the mouse to the other PC, press Ctrl+V. Sent encrypted."/></StackPanel></CheckBox>
             <TextBlock x:Name="FileMsg" Style="{StaticResource Body}" Margin="0,12,0,0"/>
             <ProgressBar x:Name="FileBar" Height="3" Margin="0,8,0,0" Maximum="1" Foreground="{DynamicResource Accent}" Background="{DynamicResource Inset}" BorderThickness="0"/>
-            <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0"><Hyperlink x:Name="OpenDrop" Foreground="{DynamicResource Accent}">Open received files</Hyperlink></TextBlock>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Style="{StaticResource Sub}"><Hyperlink x:Name="OpenDrop" Foreground="{DynamicResource Accent}">Open received files</Hyperlink></TextBlock>
+              <TextBlock x:Name="CancelBox" Style="{StaticResource Sub}" Margin="20,0,0,0"><Hyperlink x:Name="CancelFetch" Foreground="{DynamicResource Accent}">Cancel</Hyperlink></TextBlock></StackPanel>
           </StackPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;"/><TextBlock Style="{StaticResource H}" Text="Settings"/></StackPanel>
@@ -2172,6 +2184,7 @@ function New-Window {
   On BrowseLog Click { $f = Browse 'Choose the Synergy log file' 'Log files|*.log;*.txt|All files|*.*' "$env:LOCALAPPDATA\synergy-dragon\logs"; if ($f) { Set-Log $f } }
   On Script LostFocus { $C.onSwitch = $ui.Script.Text.Trim(); Save-Config }
   On FilesToggle Checked, Unchecked { if ($C.files -ne [bool]$ui.FilesToggle.IsChecked) { $C.files = -not $C.files; Save-Config; if (-not $C.files) { $S.offer = $null; [Files]::Offer($null) }; Send-State } }
+  On CancelFetch Click { [Files]::Cancel() }
   On OpenDrop Click { [void](New-Item -ItemType Directory -Force $DropDir); Start-Process explorer.exe "`"$DropDir`"" }
   On FileLimit LostFocus { $n = 0; if ([int]::TryParse($ui.FileLimit.Text.Trim(), [ref]$n) -and $n -ge 1 -and $n -le 1048576) { $C.fileLimitMB = $n; Save-Config } }
   On HkPeer LostFocus { Set-HotkeyText 'hotkeyPeer' $ui.HkPeer.Text }
@@ -2388,7 +2401,7 @@ function Update-Ui {
   $busy = [Files]::Status -eq 'busy'
   $ui.FileMsg.Text = if (-not $C.files) { 'Off.' } elseif ($S.fileMsg) { $S.fileMsg } elseif ($S.peerOffer -and $S.peerOffer.id -ne $S.fetchedId) { "Copied on ${peer}: $(Offer-Text $S.peerOffer). They come over when the mouse moves here." } else { 'Nothing copied yet.' }
   $ui.FileMsg.Foreground = Brush $(if ($S.fileErr) { 'Bad' } else { 'Fg' })
-  Show-If $ui.FileBar $busy; if ($busy -and [Files]::Total -gt 0) { $ui.FileBar.Value = [Files]::Done / [Files]::Total }
+  Show-If $ui.FileBar $busy; Show-If $ui.CancelBox $busy; if ($busy -and [Files]::Total -gt 0) { $ui.FileBar.Value = [Files]::Done / [Files]::Total }
 
   # microphone
   $ui.MFollow.IsChecked = $C.mic -eq 'follow'; $ui.MAlways.IsChecked = $C.mic -eq 'always'; $ui.MOff.IsChecked = $C.mic -eq 'off'

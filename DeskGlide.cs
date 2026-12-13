@@ -183,15 +183,19 @@ public static class Files {
   public static void Fetch(string host, int port, byte[] key, string id, string root, long limit) { Fetch(host, port, key, id, root, limit, null); }
   // ticket: from NewTicket, after asking the other PC to connect out to here with it
   public static void Fetch(string host, int port, byte[] key, string id, string root, long limit, string ticket) {
-    Status = "busy"; Done = 0; Total = 0; Result = null;
-    var t = new Thread(() => { try { FetchRun(host, port, key, id, root, limit, ticket); Status = "ok"; } catch (Exception e) { Status = "error: " + e.Message; } });
+    Status = "busy"; Done = 0; Total = 0; Result = null; cancelled = false;
+    var t = new Thread(() => { try { FetchRun(host, port, key, id, root, limit, ticket); Status = "ok"; } catch (Exception e) { Status = cancelled ? "cancelled" : "error: " + e.Message; } });
     t.IsBackground = true; t.Start();
   }
+  static volatile bool cancelled; static volatile TcpClient fetching;
+  // Stops the transfer in progress (Status becomes "cancelled"); what arrived so far is deleted
+  public static void Cancel() { cancelled = true; var c = fetching; if (c != null) try { c.Close(); } catch {} }
   static void FetchRun(string host, int port, byte[] key, string id, string root, long limit, string ticket) {
     Directory.CreateDirectory(root);
     string stage = Path.Combine(root, ".incoming-" + Dg.Hex(Dg.Random(4))); var tops = new List<string>();
     try {
       using (var c = Open(host, port, ticket, 10000)) {
+        fetching = c; if (cancelled) throw new IOException("cancelled");
         c.ReceiveTimeout = 60000; c.SendTimeout = 15000; var s = c.GetStream();
         byte[] nr = Dg.Random(16); s.Write(nr, 0, 16); byte[] ns = ReadN(s, 16);
         byte[] k = Dg.SessionKey(key, "files", Cat(nr, ns)); long rx = 0, tx = 0;
@@ -214,6 +218,7 @@ public static class Files {
           using (var o = File.Create(f.Key)) {
             long left = f.Value;
             while (left > 0) {
+              if (cancelled) throw new IOException("cancelled");
               byte[] b = ReadFrame(s, k, 'S', rx++);
               if (b.Length == 0 || b.Length > left) throw new IOException("the transfer was cut short");
               o.Write(b, 0, b.Length); left -= b.Length; Done += b.Length;
@@ -225,7 +230,7 @@ public static class Files {
       var done = new List<string>();
       foreach (var top in tops) { string src = Path.Combine(stage, top), dst = Unique(root, top); if (Directory.Exists(src)) Directory.Move(src, dst); else File.Move(src, dst); done.Add(dst); }
       Result = done.ToArray();
-    } finally { try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch {} }
+    } finally { fetching = null; try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch {} }
   }
   // "dir/sub/a.txt" under root, or null if it could leave root or isn't a plain relative name
   public static string SafePath(string root, string rel) {
