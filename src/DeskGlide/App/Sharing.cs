@@ -6,7 +6,7 @@ namespace DeskGlide;
 // Files, text and pictures: copy on one PC, paste on the other. The PC where they were copied offers them in its state
 // message; the other PC pulls them (Files, Clip) when the mouse arrives there.
 public partial class AppCore {
-  bool LinkUsed { get { return S.Link != null || Rules.SvcOn(S.Svc); } }   // keyboard and mouse sharing: this app's Link, or (admin control) the service's
+  public bool LinkUsed { get { return S.Link != null || Rules.SvcOn(S.Svc); } }   // keyboard and mouse sharing: this app's Link, or (admin control) the service's
 
   void CheckClipboard() {   // the clipboard changed: offer copied files (and with Link, text and pictures) to the other PC
     MsgWin.ClipChanged = false;

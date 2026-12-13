@@ -53,6 +53,6 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] engine moved: DeskGlide.cs, DeskGlideService.cs, DeskGlideHelper.cs split into one file per type by area
 - [x] app logic ported: settings, control channel, pairing, monitor, sound, files and clipboard, Link, hotkeys, updater,
       install/uninstall, admin control setup (src/DeskGlide/App, Admin/AdminClient.cs); runs headless
-- [ ] window and tray ported (on top of AppCore: see the TODO in Program.cs)
+- [x] window and tray ported (App/MainWindow.xaml, Tray.cs; `--shot <png> [--theme light]` renders the window safely beside a running copy)
 - [ ] self-test ported and passing
 - [ ] tested on both PCs

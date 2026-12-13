@@ -10,6 +10,7 @@ static class Program {
     switch (mode) {
       case "--service": return ServiceMain.Main(rest);
       case "--helper": return HelperMain.Main(rest);
+      case "--selftest": return SelfTest.Run(rest);   // its own process: the engine's test switches (Link.NoInject) are static
     }
     AppOptions o;
     try { o = AppOptions.Parse(args); } catch (Exception e) { Show(new List<string> { e.Message }, true); return 2; }
@@ -18,6 +19,7 @@ static class Program {
     if (o.Install || o.Uninstall) {
       try { Show(Install.Run(o), false); return 0; } catch (Exception e) { Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
     }
+    if (o.Shot != null) return Shot(o);
     return App(o);
   }
 
@@ -29,16 +31,18 @@ static class Program {
     bool owned; try { owned = mutex.WaitOne(0); } catch (AbandonedMutexException) { owned = true; }
     if (!owned) { showEvt.Set(); if (o.Console) Console.WriteLine("DeskGlide is already running; showing its window."); return 0; }
     var core = new AppCore(o, showEvt);
+    Tray tray = null; MainWindow win = null;
+    void ShowWin() { win ??= new MainWindow(core, tray != null); win.ShowWindow(); }   // made the first time it is shown
     try {
-      core.Start();
+      if (!o.Console) tray = new Tray(core, ShowWin);   // --console: output to the console instead
+      core.Updated += () => { tray?.Refresh(); win?.Refresh(); };
+      core.ShowRequested += ShowWin;
       core.ExitRequested += System.Windows.Forms.Application.Exit;
-      // TODO(window): create the tray icon and the window here (not with --console alone) and bind them to core:
-      // Updated -> refresh the window and the tray menu (core.TrayText, S.IconState); Said -> a balloon for "error"/"info";
-      // ShowRequested -> show the window. Show it now if o.ShowWindow or core.S.Key == null (first run: the setup guide).
-      // The tray's Quit calls Application.Exit. Until then the app runs headless.
+      core.Start();
       var timer = new System.Windows.Forms.Timer { Interval = AppCore.TickMs };
       timer.Tick += (s, e) => core.Tick();
       timer.Start();
+      if (o.ShowWindow || (!o.Console && core.S.Key == null)) ShowWin();   // first run: the setup guide
       System.Windows.Forms.Application.Run();   // message loop: the timer, hotkeys and clipboard changes (MsgWin)
       return 0;
     } catch (Exception e) {
@@ -48,8 +52,35 @@ static class Program {
       return 1;
     } finally {
       core.Stop();
+      tray?.Dispose();
       mutex.ReleaseMutex();
     }
+  }
+
+  // --shot <png> [--theme light|dark]: the window rendered off screen to a PNG, then quit. Safe beside a running DeskGlide:
+  // no mutex, no core.Start (sockets, hooks, audio, hotkeys), and the settings are read from a copy in %TEMP%, so nothing
+  // in %APPDATA%\DeskGlide is written. Peer state is what config.json remembers (not online).
+  static int Shot(AppOptions o) {
+    string png = Path.GetFullPath(o.Shot), dir = Path.Combine(Path.GetTempPath(), "DeskGlide-shot-" + Environment.ProcessId);
+    Directory.CreateDirectory(dir);
+    try {
+      string cfg = Path.Combine(o.ConfigDir, "config.json");
+      if (File.Exists(cfg)) File.Copy(cfg, Path.Combine(dir, "config.json"));
+      o.ConfigDir = dir;
+      var core = new AppCore(o, null);
+      core.C = Config.Load(core.CfgPath, o.Name); core.S.Screen = o.Name;
+      if (core.C.Key != "") core.S.Key = Convert.FromBase64String(core.C.Key);
+      core.S.PeerInput = core.C.PeerIn; core.S.PeerInputs = core.C.PeerInputs;
+      core.S.IconState = core.C.Paused || core.C.Peer == "" ? 3 : 0;
+      core.RefreshMonitors();   // lists them only, no DDC/CI
+      var win = new MainWindow(core, false, true);
+      win.ShowWindow();
+      var t = new System.Windows.Forms.Timer { Interval = 1500 };   // layout, fonts and images settle first
+      t.Tick += (s, e) => { t.Stop(); try { win.SaveShot(png); } finally { System.Windows.Forms.Application.Exit(); } };
+      t.Start();
+      System.Windows.Forms.Application.Run();
+      return File.Exists(png) ? 0 : 1;
+    } finally { try { Directory.Delete(dir, true); } catch { } }
   }
 
   // --install / --uninstall: to the console that started them, else in a message box (double-clicked)

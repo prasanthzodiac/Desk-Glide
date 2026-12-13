@@ -4,7 +4,7 @@ namespace DeskGlide;
 
 // The monitor follows the mouse: DDC/CI input switching, learning each PC's input per monitor, checking the switch worked.
 public partial class AppCore {
-  void RefreshMonitors() {   // not while one is off the desktop: Windows doesn't list it then
+  internal void RefreshMonitors() {   // not while one is off the desktop: Windows doesn't list it then
     if (Dg.Detached) return;
     S.Mons = Dg.ListMonitors().Select(l => l.Split('\t')).Select(a => new MonInfo { Id = a[0], Path = a[1], Name = a.Length > 2 && a[2] != "" ? a[2] : "Monitor" }).ToList();
   }
