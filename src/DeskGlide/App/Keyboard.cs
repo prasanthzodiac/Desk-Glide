@@ -28,6 +28,7 @@ public partial class AppCore {
     l.Speed = Math.Clamp(C.LinkSpeed, 25, 400); l.Game = C.Game; l.LockSync = C.LockSync; l.DualPath = C.DualPath;
     if (l.Up && l.Wireless && (DateTime.UtcNow - S.PsaveAt).TotalSeconds >= 300) { S.PsaveAt = DateTime.UtcNow; S.Psave = WifiPowerSave(); }
     var pk = Rules.ParseHotkey(C.PanicKey); l.PanicMods = pk != null ? (int)pk.Mods : 0; l.PanicVk = pk != null ? (int)pk.Vk : 0;
+    if (l.EdgeBump) { l.EdgeBump = false; AutoWake(); }   // the pointer pushed at the edge toward the other PC while it was away
     while (l.Log.TryDequeue(out string msg)) Say("Link: " + msg);
     if (O.NoInject) while (l.Injected.TryDequeue(out string msg)) Say("Link would inject: " + System.Text.RegularExpressions.Regex.Replace(msg, @"^\d+\|", ""));
     // where the mouse is: the keyboard PC always knows; the other PC only while connected (a lost link doesn't move it)
@@ -49,6 +50,7 @@ public partial class AppCore {
   // ---------- hotkeys ----------
   void ShowPc(string who) {   // hotkey: the monitor and sound go to who ("me" or "peer"); the mouse stays put
     if (C.Peer == "" || C.Paused) return;
+    if (who == "peer") AutoWake();
     S.Want = null;   // a pending edge crossing must not undo this
     S.Hk = Ps.NowMs; S.HkTo = who == "me" ? Name : C.Peer;
     Say("Hotkey: show " + S.HkTo + ".");

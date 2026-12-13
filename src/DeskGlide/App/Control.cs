@@ -52,8 +52,9 @@ public partial class AppCore {
       if ((DateTime.UtcNow - S.PeerSeen).TotalSeconds > 30) S.LastT = 0;
       if (Ps.Long(m["t"]) <= S.LastT) continue;
       S.LastT = Ps.Long(m["t"]); S.OkCtl++;
-      if (S.PeerAddr == null || !S.PeerAddr.Equals(ep.Address)) Say("Found " + n + " at " + ep.Address + ".");
+      if (S.PeerAddr == null || !S.PeerAddr.Equals(ep.Address)) { Say("Found " + n + " at " + ep.Address + "."); S.MyMac = Wol.MacToward(ep.Address); }
       S.PeerAddr = ep.Address; S.PeerSeen = DateTime.UtcNow;
+      LearnMac(Ps.Str(m["mac"]), ep.Address);
       if (Rules.LearnPeerInputs(C, m)) SaveConfig();
       S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;
       if (m["as"] != null && Ps.Bool(m["as"]) != C.PeerAdmin) { C.PeerAdmin = Ps.Bool(m["as"]); SaveConfig(); }   // kept: the sign-in screen sends nothing
@@ -131,6 +132,7 @@ public partial class AppCore {
     S.Key = null; C.Key = ""; C.Peer = ""; C.PeerAddress = ""; S.PeerAddr = null; S.FixedIp = null;
     S.Code = ""; S.PairErr = ""; S.UnpairAt = null; S.PeerInput = 0; S.PeerLinks = new();
     C.AdminKey = ""; C.PeerAdmin = false; S.AdminKey = null; C.PeerIn = 0; C.PeerInputs = Ps.Map(); S.PeerInputs = Ps.Map();
+    C.PeerMac = "";
     SaveConfig(); Say("Unpaired.");
   }
   public bool UnpairArmed { get { return S.UnpairAt != null && (DateTime.UtcNow - S.UnpairAt.Value).TotalSeconds < 5; } }   // the button reads "Click again to unpair"

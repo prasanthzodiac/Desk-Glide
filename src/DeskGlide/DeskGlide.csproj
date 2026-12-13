@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- the admin control service (DeskGlide.exe, service mode) -->
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.*" />
+    <!-- Opus for sound and microphone: pure managed (MIT), no native DLL -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>
 
 </Project>

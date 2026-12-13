@@ -88,9 +88,18 @@ public static class Files {
     if (got == null) throw new IOException("the other PC didn't answer");
     return got;
   }
+  // Resuming (DeskGlide 6, 'resume' in cx). A cut transfer's receiver keeps what arrived (.partial-<hash of the offer's
+  // signature> in the drop folder, and the file list beside it as .partial-<hash>.list) and asks, instead of "<id>",
+  //   "resume:<id>\t<file index>\t<byte offset>\t<SHA-256 hex of the file list and of every byte it has before that point>"
+  // and the sender answers "ok\n@\t<index>\t<offset>\n<file list>", then the data from there on, framed as always. The
+  // sender hashes its own file list and files up to that point: only if that matches does it start there, else it answers
+  // "@\t0\t0" and sends everything (a file that changed but kept its size and write time, or bytes a power cut lost on the
+  // receiver, never get spliced). ponytail: both PCs reread what was already sent (seconds, against minutes on a hotspot);
+  // a running hash saved per file would skip that. 5.x never sends "resume:" and gets exactly the old answers.
   static void ServeStream(Stream s, byte[] nr) {
     byte[] ns = Dg.Random(16); s.Write(ns, 0, 16);
     byte[] k = Dg.SessionKey(Key, "files", Cat(nr, ns)); long rx = 0, tx = 0;
+    s.ReadTimeout = 120000;   // a resuming receiver hashes what it has before it asks
     string id = Encoding.UTF8.GetString(ReadFrame(s, k, 'R', rx++));   // a PC without the pairing key fails here, before anything is sent
     if (id.StartsWith("clip:")) { Clip.Serve(s, k, id.Substring(5), ref tx); return; }   // text or a picture (DeskGlide Link)
     if (id == "log:") {   // DeskGlide 6 ('log' in cx): this PC's log, for "Get <this PC>'s log" on the other PC
@@ -98,6 +107,8 @@ public static class Files {
       if (lg == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "log", lg, ref tx);
       return;
     }
+    int si = 0; long sn = 0; string want = null; string[] rq = id.StartsWith("resume:") ? id.Substring(7).Split('\t') : null;
+    if (rq != null) { id = rq.Length == 4 && int.TryParse(rq[1], out si) && long.TryParse(rq[2], out sn) && si >= 0 && sn >= 0 ? rq[0] : ""; want = rq.Length == 4 ? rq[3] : ""; }
     string[] paths = OfferPaths;
     if (paths == null || id != OfferId) { WriteFrame(s, k, 'S', tx++, Encoding.UTF8.GetBytes("gone"), 0, 4); return; }
     var list = new List<KeyValuePair<string, string>>(); var m = new StringBuilder();   // relative path -> full path
@@ -110,9 +121,16 @@ public static class Files {
         string r = top + "/" + Rel(root, f.FullName); list.Add(new KeyValuePair<string, string>(r, f.FullName)); m.Append("F\t" + f.Length + "\t" + r + "\n");
       }
     }
-    byte[] mb = Encoding.UTF8.GetBytes("ok\n" + m); WriteFrame(s, k, 'S', tx++, mb, 0, mb.Length);
+    string at = "";
+    if (want != null) {
+      var full = new List<string>(); foreach (var e in list) full.Add(e.Value);
+      if (si > list.Count || (si == list.Count && sn > 0) || want != PrefixHash(m.ToString(), full, si, sn)) { si = 0; sn = 0; }
+      at = "@\t" + si + "\t" + sn + "\n";
+    }
+    byte[] mb = Encoding.UTF8.GetBytes("ok\n" + at + m); WriteFrame(s, k, 'S', tx++, mb, 0, mb.Length);
     var buf = new byte[65536];
-    foreach (var e in list) using (var f = new FileStream(e.Value, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+    for (int i = si; i < list.Count; i++) using (var f = new FileStream(list[i].Value, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+      if (i == si) f.Seek(sn, SeekOrigin.Begin);
       int n; while ((n = f.Read(buf, 0, buf.Length)) > 0) WriteFrame(s, k, 'S', tx++, buf, 0, n);
     }
     WriteFrame(s, k, 'S', tx++, buf, 0, 0);   // end
@@ -122,44 +140,81 @@ public static class Files {
   // ---- receiver ----
   public static volatile string Status = "";    // "" idle, "busy", "ok", or "error: ..."
   public static long Done, Total;
+  public static long From;                       // bytes already here when the transfer started (resumed), counted in Done
+  public static volatile bool Cut;               // the last failure was the connection, not a refusal: worth resuming
   public static string[] Result;                 // the saved files and folders, top level
   public static void Fetch(string host, int port, byte[] key, string id, string root, long limit) { Fetch(host, port, key, id, root, limit, null); }
-  // ticket: from NewTicket, after asking the other PC to connect out to here with it
-  public static void Fetch(string host, int port, byte[] key, string id, string root, long limit, string ticket) {
-    Status = "busy"; Done = 0; Total = 0; Result = null; cancelled = false;
-    var t = new Thread(() => { try { FetchRun(host, port, key, id, root, limit, ticket); Status = "ok"; } catch (Exception e) { Status = cancelled ? "cancelled" : "error: " + e.Message; } });
+  // ticket: from NewTicket, after asking the other PC to connect out to here with it. sig (Rules.OfferSig; only for a
+  // sender with 'resume' in cx): a cut transfer keeps what arrived, and the next one with this sig continues from there
+  public static void Fetch(string host, int port, byte[] key, string id, string root, long limit, string ticket, string sig = null) {
+    Status = "busy"; Done = 0; Total = 0; From = 0; Cut = false; Result = null; cancelled = false;
+    var t = new Thread(() => {
+      try { FetchRun(host, port, key, id, root, limit, ticket, sig); Status = "ok"; }
+      catch (Exception e) { Cut = !cancelled && e is IOException && e is not Refused; Status = cancelled ? "cancelled" : "error: " + e.Message; }
+    });
     t.IsBackground = true; t.Start();
   }
+  sealed class Refused : IOException { public Refused(string m) : base(m) { } }   // the other PC said no: resuming won't help
   static volatile bool cancelled; static volatile TcpClient fetching;
-  // Stops the transfer in progress (Status becomes "cancelled"); what arrived so far is deleted
+  // Stops the transfer in progress (Status becomes "cancelled"); what arrived so far is deleted, a kept partial too
   public static void Cancel() { cancelled = true; var c = fetching; if (c != null) try { c.Close(); } catch {} }
-  static void FetchRun(string host, int port, byte[] key, string id, string root, long limit, string ticket) {
+  // Where a cut transfer of the offer with this signature is kept, and its file list (the sender's, as it came) beside it
+  static string PartialDir(string root, string sig) { return Path.Combine(root, ".partial-" + Dg.Hex(SHA256.HashData(Encoding.UTF8.GetBytes(sig))).Substring(0, 16)); }
+  // Bytes kept from a cut transfer of this offer, to resume from; 0 if none
+  public static long Partial(string root, string sig) {
+    string p = PartialDir(root, sig);
+    try { return File.Exists(p + ".list") && Directory.Exists(p) ? Measure(new[] { p }, long.MaxValue) : 0; } catch { return 0; }
+  }
+  static void FetchRun(string host, int port, byte[] key, string id, string root, long limit, string ticket, string sig) {
     Directory.CreateDirectory(root);
-    string stage = Path.Combine(root, ".incoming-" + Dg.Hex(Dg.Random(4))); var tops = new List<string>();
+    string stage = sig != null ? PartialDir(root, sig) : Path.Combine(root, ".incoming-" + Dg.Hex(Dg.Random(4))), listPath = stage + ".list"; var tops = new List<string>();
+    if (sig != null) CleanPartials(root, stage, TimeSpan.FromDays(7));
+    // what a cut transfer left: every file of its list that arrived whole, then where the first one that didn't stopped
+    string saved = null; List<KeyValuePair<string, long>> had = null; int si = 0; long sn = 0;
+    try { if (sig != null && Directory.Exists(stage) && File.Exists(listPath)) { saved = File.ReadAllText(listPath); had = ParseList(stage, saved, null); } } catch (IOException) { saved = null; }
+    if (had != null) {
+      long total = 0; foreach (var f in had) total += f.Value;
+      Total = total;
+      for (; si < had.Count; si++) { var fi = new FileInfo(had[si].Key); long n = fi.Exists ? fi.Length : 0; if (n != had[si].Value) { sn = n < had[si].Value ? n : 0; break; } Done += n; }
+      Done += sn; From = Done;
+    }
+    bool resume = si > 0 || sn > 0;
     try {
       using (var c = Open(host, port, ticket, 10000)) {
         fetching = c; if (cancelled) throw new IOException("cancelled");
         c.ReceiveTimeout = 60000; c.SendTimeout = 15000; var s = c.GetStream();
         byte[] nr = Dg.Random(16); s.Write(nr, 0, 16); byte[] ns = ReadN(s, 16);
         byte[] k = Dg.SessionKey(key, "files", Cat(nr, ns)); long rx = 0, tx = 0;
-        byte[] ib = Encoding.UTF8.GetBytes(id); WriteFrame(s, k, 'R', tx++, ib, 0, ib.Length);
-        string man;   // the sender drops a request it cannot decrypt, so a closed connection here means another pairing key
-        try { man = Encoding.UTF8.GetString(ReadFrame(s, k, 'S', rx++)); } catch (IOException) { throw new IOException("the other PC refused: it is not paired with this one"); }
-        if (!man.StartsWith("ok\n")) throw new IOException("the other PC no longer offers these files (copied something else?)");
-        var files = new List<KeyValuePair<string, long>>();
-        foreach (var line in man.Substring(3).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
-          var a = line.Split('\t'); string rel = a[a.Length - 1];
-          string full = SafePath(stage, rel); if (full == null) throw new IOException("unsafe file name: " + rel);
-          string top = rel.Split('/')[0]; if (!tops.Contains(top)) tops.Add(top);
-          if (a[0] == "D" && a.Length == 2) Directory.CreateDirectory(full);
-          else if (a[0] == "F" && a.Length == 3) { long n = long.Parse(a[1]); if (n < 0) throw new IOException("bad size"); files.Add(new KeyValuePair<string, long>(full, n)); Total += n; }
-          else throw new IOException("bad file list");
+        string req = id;
+        if (resume) {
+          var full = new List<string>(); foreach (var f in had) full.Add(f.Key);
+          req = "resume:" + id + "\t" + si + "\t" + sn + "\t" + PrefixHash(saved, full, si, sn);
+          c.ReceiveTimeout = 120000;   // the sender hashes its files up to there before it answers
         }
-        if (Total > limit) throw new IOException("the files are larger than the limit set in Settings");
-        foreach (var f in files) {
+        byte[] ib = Encoding.UTF8.GetBytes(req); WriteFrame(s, k, 'R', tx++, ib, 0, ib.Length);
+        string man;   // the sender drops a request it cannot decrypt, so a closed connection here means another pairing key (or, resuming, a cut)
+        try { man = Encoding.UTF8.GetString(ReadFrame(s, k, 'S', rx++)); } catch (IOException) { if (cancelled || resume) throw; throw new Refused("the other PC refused: it is not paired with this one"); }
+        c.ReceiveTimeout = 60000;
+        if (!man.StartsWith("ok\n")) throw new Refused("the other PC no longer offers these files (copied something else?)");
+        man = man.Substring(3);
+        if (resume) {   // where the sender starts: where this PC asked, or from the beginning if what is here doesn't match its files
+          int nl = man.IndexOf('\n'); var a = nl > 0 ? man.Substring(0, nl).Split('\t') : new string[0];
+          if (a.Length != 3 || a[0] != "@" || !int.TryParse(a[1], out int ai) || !long.TryParse(a[2], out long an) || !((ai == si && an == sn) || (ai == 0 && an == 0))) throw new Refused("bad file list");
+          man = man.Substring(nl + 1);
+          if (ai == 0 && an == 0) resume = false;
+          else if (man != saved) throw new Refused("bad file list");   // the hash covered the list: can't happen
+        }
+        if (!resume) { si = 0; sn = 0; Done = From = 0; Drop(stage); }
+        var files = ParseList(stage, man, tops); long total = 0;
+        foreach (var f in files) total += f.Value;
+        Total = total;
+        if (Total > limit) throw new Refused("the files are larger than the limit set in Settings");
+        if (sig != null) File.WriteAllText(listPath, man);   // from here on a cut keeps what arrived
+        for (int i = si; i < files.Count; i++) {
+          var f = files[i]; long left = f.Value;
           Directory.CreateDirectory(Path.GetDirectoryName(f.Key));
-          using (var o = File.Create(f.Key)) {
-            long left = f.Value;
+          using (var o = new FileStream(f.Key, i == si && sn > 0 ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write)) {
+            if (i == si && sn > 0) { o.SetLength(sn); o.Seek(sn, SeekOrigin.Begin); left -= sn; }
             while (left > 0) {
               if (cancelled) throw new IOException("cancelled");
               byte[] b = ReadFrame(s, k, 'S', rx++);
@@ -168,12 +223,58 @@ public static class Files {
             }
           }
         }
-        if (ReadFrame(s, k, 'S', rx++).Length != 0) throw new IOException("bad end of transfer");
+        if (ReadFrame(s, k, 'S', rx++).Length != 0) throw new Refused("bad end of transfer");
       }
       var done = new List<string>();
       foreach (var top in tops) { string src = Path.Combine(stage, top), dst = Unique(root, top); if (Directory.Exists(src)) Directory.Move(src, dst); else File.Move(src, dst); done.Add(dst); }
       Result = done.ToArray();
-    } finally { fetching = null; try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch {} }
+      CleanPartials(root, null, TimeSpan.Zero);   // a transfer completed: whatever older ones left goes
+    } finally {
+      fetching = null;
+      if (sig == null || cancelled || Result != null || !File.Exists(listPath)) Drop(stage);   // else kept, to resume
+    }
+  }
+  // The sender's file list ("D\t<path>", "F\t<size>\t<path>" lines): its files under stage, in order; folders created and
+  // top-level names collected when tops is given
+  static List<KeyValuePair<string, long>> ParseList(string stage, string man, List<string> tops) {
+    var files = new List<KeyValuePair<string, long>>();
+    foreach (var line in man.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
+      var a = line.Split('\t'); string rel = a[a.Length - 1];
+      string full = SafePath(stage, rel); if (full == null) throw new Refused("unsafe file name: " + rel);
+      string top = rel.Split('/')[0]; if (tops != null && !tops.Contains(top)) tops.Add(top);
+      if (a[0] == "D" && a.Length == 2) { if (tops != null) Directory.CreateDirectory(full); }
+      else if (a[0] == "F" && a.Length == 3 && long.TryParse(a[1], out long n)) { if (n < 0) throw new Refused("bad size"); files.Add(new KeyValuePair<string, long>(full, n)); }
+      else throw new Refused("bad file list");
+    }
+    return files;
+  }
+  // SHA-256 (hex) of the file list and of the files' bytes before file i, offset n: what a resuming receiver already has
+  static string PrefixHash(string man, List<string> paths, int i, long n) {
+    using (var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256)) {
+      h.AppendData(Encoding.UTF8.GetBytes(man)); var buf = new byte[1 << 20];
+      for (int j = 0; j <= i && j < paths.Count && !(j == i && n == 0); j++) {
+        long left = j < i ? long.MaxValue : n;
+        using (var f = new FileStream(paths[j], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+          int r; while (left > 0 && (r = f.Read(buf, 0, (int)Math.Min(buf.Length, left))) > 0) { h.AppendData(buf, 0, r); left -= r; }
+        }
+      }
+      return Dg.Hex(h.GetHashAndReset());
+    }
+  }
+  // Partials of cut transfers: gone after a week without a try (keep: the one being resumed), or all with age zero
+  static void CleanPartials(string root, string keep, TimeSpan age) {
+    try {
+      foreach (var e in Directory.GetFileSystemEntries(root, ".partial-*")) {
+        string p = e.EndsWith(".list") ? e.Substring(0, e.Length - 5) : e;
+        if (p == keep) continue;
+        DateTime t = File.Exists(p + ".list") ? File.GetLastWriteTimeUtc(p + ".list") : Directory.Exists(p) ? Directory.GetLastWriteTimeUtc(p) : DateTime.MinValue;
+        if (DateTime.UtcNow - t >= age) Drop(p);
+      }
+    } catch { }
+  }
+  static void Drop(string stage) {
+    try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch { }
+    try { File.Delete(stage + ".list"); } catch { }
   }
   // "dir/sub/a.txt" under root, or null if it could leave root or isn't a plain relative name
   public static string SafePath(string root, string rel) {

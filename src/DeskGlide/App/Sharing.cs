@@ -77,7 +77,7 @@ public partial class AppCore {
   void FetchFiles() {   // the mouse arrived here: pull the other PC's copied files
     var o = S.PeerOffer;
     if (!C.Files || o == null || o.Id == "" || o.Id == S.FetchedId || Files.Status == "busy" || S.PeerAddr == null) return;
-    S.FetchedId = o.Id; S.FileErr = false;
+    S.FetchedId = o.Id; S.FileErr = false; S.RetryUntil = null;
     // fetched before (DeskGlide restarted, or the other PC offered the same files again) and still here unchanged: paste
     // those instead of fetching gigabytes again. ponytail: measured on the UI thread, as the sender does when they're copied
     if (Rules.AlreadyFetched(C, o)) {
@@ -85,22 +85,52 @@ public partial class AppCore {
       S.FileMsg = "Already received: " + string.Join(", ", S.FileSaved.Select(Path.GetFileName)) + " (copy them again on " + PeerLabel + " after changing them to get a fresh copy).";
       Say(S.FileMsg); return;
     }
-    S.FetchSig = Rules.OfferSig(o); S.FileMsg = "Getting " + Rules.OfferText(o) + " from " + PeerLabel + "...";
-    Say("Fetching " + Rules.OfferText(o));
-    Files.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, O.DropDir, (long)C.FileLimitMB << 20, AskReverse());
+    S.FetchSig = Rules.OfferSig(o); StartFetch(o);
+  }
+
+  // With a sender that can resume (DeskGlide 6, 'resume' in cx), a cut transfer keeps what arrived (Files.Partial) and
+  // this one continues from there; with 5.x, everything again, as before
+  void StartFetch(FileOffer o) {
+    string sig = S.PeerCx.Contains("resume") ? S.FetchSig : null;
+    long have = sig != null ? Files.Partial(O.DropDir, sig) : 0;
+    S.FileMsg = have > 0 ? "Resuming " + Rules.OfferText(o) + " from " + Rules.SizeText(have) + "..." : "Getting " + Rules.OfferText(o) + " from " + PeerLabel + "...";
+    Say(have > 0 ? "Resuming " + Rules.OfferText(o) + " from " + Rules.SizeText(have) : "Fetching " + Rules.OfferText(o));
+    Files.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, O.DropDir, (long)C.FileLimitMB << 20, AskReverse(), sig);
   }
 
   void PollFetch() {
     string st = Files.Status;
+    if (st == "") RetryFetch();
     if (st == "" || st == "busy") return;
     Files.Status = "";
-    if (st == "cancelled") { S.FileErr = false; S.FileMsg = "Cancelled. Copy the files again on " + PeerLabel + " to get them."; Say("File transfer cancelled."); return; }
+    if (st == "cancelled") { S.RetryUntil = null; S.FileErr = false; S.FileMsg = "Cancelled. Copy the files again on " + PeerLabel + " to get them."; Say("File transfer cancelled."); return; }
+    if (st != "ok" && Files.Cut && S.PeerCx.Contains("resume")) {
+      // cut off (network, sleep, DeskGlide restarted there): resume once the other PC is back, for 2 minutes after the
+      // cut, a new 2 minutes after each try that got further. Moving the mouse away doesn't stop a transfer at all.
+      if (S.RetryUntil == null || Files.Done > Files.From) S.RetryUntil = DateTime.UtcNow.AddMinutes(2);
+      S.RetryAt = DateTime.UtcNow.AddSeconds(3);
+      S.FileErr = false; S.FileMsg = "The transfer was cut off at " + Rules.SizeText(Files.Done) + " of " + Rules.SizeText(Files.Total) + ". It resumes when " + PeerLabel + " is back...";
+      Say("File transfer cut off (" + Unerror(st) + "), " + Rules.SizeText(Files.Done) + " kept"); return;
+    }
+    S.RetryUntil = null;
     if (st != "ok") { S.FileErr = true; S.FileMsg = "Couldn't get the files: " + Unerror(st); Say(S.FileMsg, "error"); return; }
     PasteFiles(Files.Result ?? new string[0]);
     C.FetchedSig = S.FetchSig; C.FetchedPaths = S.FileSaved.ToList(); SaveConfig();   // fetched once: not again after a restart
     string names = string.Join(", ", S.FileSaved.Select(Path.GetFileName));
     S.FileErr = false; S.FileMsg = "Ready to paste: " + names + ". Saved in " + O.DropDir + ".";
     Say("Files ready to paste (Ctrl+V): " + names, "info");
+  }
+
+  void RetryFetch() {   // after a cut: the same files (by signature: the other PC's offer id is new after a restart there)
+    if (S.RetryUntil == null) return;
+    var o = S.PeerOffer; var now = DateTime.UtcNow;
+    if (now > S.RetryUntil) {
+      S.RetryUntil = null; S.FileErr = true;
+      S.FileMsg = "Couldn't get the files: " + PeerLabel + " didn't come back. What arrived is kept: copy the files again on " + PeerLabel + " to continue.";
+      Say(S.FileMsg, "error"); return;
+    }
+    if (now < S.RetryAt || !C.Files || S.Key == null || !PeerOnline || o == null || o.Id == "" || Rules.OfferSig(o) != S.FetchSig) return;
+    S.RetryAt = now.AddSeconds(3); S.FetchedId = o.Id; StartFetch(o);
   }
 
   void PasteFiles(string[] paths) {   // on the clipboard for Ctrl+V; S.Pasted: not offered back to the other PC

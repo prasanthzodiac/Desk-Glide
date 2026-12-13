@@ -23,6 +23,7 @@ public class Link {
   // ---- read by DeskGlide.ps1 ----
   public volatile bool Up, Active, Controlled, Uipi, Wireless;   // Active: this PC's keyboard and mouse drive the other PC; Controlled: the reverse
   public volatile string VersionMsg = "", InjectError = "";
+  public volatile bool EdgeBump;              // the pointer pushed at the edge toward the other PC while it was away: the app wakes it, then clears this
   public double Loss;                         // percent
   public double Rtt { get { return est.Srtt; } }       // ms, smoothed; -1 = not measured yet
   public double Jitter { get { return est.Var; } }     // ms, the round trip's variation
@@ -209,7 +210,7 @@ public class Link {
       if ((dx != 0 || dy != 0) && Sender && Up && HasRemote && !Blocked()) {
         int x, y; Cursor(out x, out y); double f = Geo.Leave(local, x, y, dx, dy, Dir, Dead);
         if (f >= 0) Enter(f, x, y);
-      }
+      } else if ((dx != 0 || dy != 0) && Sender && !Up) { int x, y; Cursor(out x, out y); if (Geo.Leave(local, x, y, dx, dy, Dir, Dead) >= 0) EdgeBump = true; }
       return;
     }
     fwdAt = Ms;

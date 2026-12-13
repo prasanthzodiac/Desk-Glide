@@ -7,7 +7,7 @@ namespace DeskGlide;
 
 // DeskGlide's decisions and texts, with no side effects (DeskGlide.ps1's pure functions), so the self-test can call them.
 // `me` is this PC's name. Names compare in any case, as PowerShell's -eq does.
-public static class Rules {
+public static partial class Rules {   // Health.cs: the window's Health card
   public const int Proto = 5;   // 'ver' in the state message; DeskGlide 3 sends none, so new features stay off with it; 5 = DeskGlide Link
   public static readonly Dictionary<string, string> Opp = new(StringComparer.OrdinalIgnoreCase) { ["left"] = "right", ["right"] = "left", ["up"] = "down", ["down"] = "up" };
   static bool Eq(string a, string b) { return Ps.Eq(a, b); }
@@ -195,8 +195,9 @@ public static class Rules {
   // receives the keyboard and mouse) and, in their own messages, adm (pairing that service: offer, answer, done). 5.3 adds,
   // in their own messages, rv (connect out to here for a transfer); 5.3.3 adds oc (VB-Cable is this PC's default speaker).
   // DeskGlide 6 adds cx (what this PC can do beyond 5.3, by name: 'log' = sends its log on the file port, request "log:")
-  // and w in fo (the files' newest write time). The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log" };
+  // and w in fo (the files' newest write time), and mac (this PC's MAC on the adapter toward the other PC, for Wake-on-LAN).
+  // The other PC uses an ability only if its cx names it.
+  public static readonly string[] Caps = { "log", "resume", "opus" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -206,7 +207,7 @@ public static class Rules {
       ["hk"] = Ps.NowMs - s.Hk < 10000 ? s.Hk : 0, ["ha"] = s.HkTo,
       ["fo"] = cfg.Files ? s.Offer?.Json() : null, ["mc"] = cfg.Mic, ["vc"] = s.Cable >= 0,
       ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable,
-      ["cx"] = Ps.Arr(Caps)
+      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

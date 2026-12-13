@@ -74,6 +74,7 @@ public static partial class SelfTest {
     Check(M(Clip.Status, "didn't answer") && t0.Elapsed.TotalSeconds < 3, "clip: no way through fails fast: " + Clip.Status);
     Check(Leftovers() == 0, "reverse transfer: no leftovers");
     Check(!Clip.Offer("png", new byte[Clip.Max + 1]) && Clip.OfferId == "", "clip: over the cap not offered");
+    ResumeChecks(fport);
     Files.Offer(null);
 
     // the other PC's log (DeskGlide 6, "log:"): the logs' tails and the settings, never the keys; "gone" without it, as 5.x answers
@@ -92,5 +93,75 @@ public static partial class SelfTest {
     tk = Files.NewTicket(); Files.Reverse("127.0.0.1", fport, tk);
     Check(Err(() => Clip.Get("127.0.0.1", closed, pk, "log:", tk, out lk)) == "ok", "log: the other PC connects out when it can't be reached");
     Files.LogProvider = null;
+  }
+
+  // resumable transfers (DeskGlide 6, 'resume' in cx): a relay in front of the file server cuts the connection after some
+  // bytes, as a dropped hotspot does, and counts what it passed on, so a resume shows it sent only the rest
+  static void ResumeChecks(int fport) {
+    Check(Rules.Caps.Contains("resume"), "resume announced in cx");
+    string src = Path.Combine(Tmp, "rsrc"), dst = Path.Combine(Tmp, "rdst");
+    Directory.CreateDirectory(Path.Combine(src, "Set")); Directory.CreateDirectory(dst);
+    const int MB = 1 << 20;
+    byte[] Rnd(int n, int seed) { var b = new byte[n]; new Random(seed).NextBytes(b); return b; }
+    string f1 = Path.Combine(src, "big1.bin"), f2 = Path.Combine(src, @"Set\big2.bin"), f3 = Path.Combine(src, @"Set\small.txt");
+    File.WriteAllBytes(f1, Rnd(4 * MB, 2)); File.WriteAllBytes(f2, Rnd(4 * MB, 3)); File.WriteAllText(f3, "small\r\n");
+    string[] offer = { f1, Path.Combine(src, "Set") }; long size = 8 * MB + 7;
+    Files.Offer(offer);
+    string sig = "test|" + size;   // the app passes Rules.OfferSig of the offer
+    long relayed = 0;
+    int Relay(long cut) {
+      var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int port = ((IPEndPoint)l.LocalEndpoint).Port; relayed = 0;
+      new Thread(() => {
+        try {
+          using var a = l.AcceptTcpClient(); l.Stop(); using var b = new TcpClient("127.0.0.1", fport);
+          new Thread(() => { try { a.GetStream().CopyTo(b.GetStream()); } catch { } }) { IsBackground = true }.Start();
+          var buf = new byte[65536]; var bs = b.GetStream(); var s = a.GetStream(); int n;
+          while ((n = bs.Read(buf, 0, (int)Math.Min(buf.Length, cut - relayed))) > 0) { s.Write(buf, 0, n); relayed += n; }
+        } catch { }
+      }) { IsBackground = true }.Start();
+      return port;
+    }
+    string Pull(int port, string sg) { Files.Fetch("127.0.0.1", port, Pk, Files.OfferId, dst, 1L << 30, null, sg); Until(() => Files.Status != "busy", 15000); return Files.Status; }
+    int Partials() { return Directory.GetFileSystemEntries(dst, ".partial-*").Length; }
+    int Incoming() { return Directory.GetFileSystemEntries(dst, ".incoming*").Length; }
+    string HF(string f) { return File.Exists(f) ? H(SHA256.HashData(File.ReadAllBytes(f))) : "missing"; }
+    bool Same() { return HF(Path.Combine(dst, "big1.bin")) == HF(f1) && HF(Path.Combine(dst, @"Set\big2.bin")) == HF(f2) && HF(Path.Combine(dst, @"Set\small.txt")) == HF(f3); }
+    void Clear() { File.Delete(Path.Combine(dst, "big1.bin")); if (Directory.Exists(Path.Combine(dst, "Set"))) Directory.Delete(Path.Combine(dst, "Set"), true); }
+
+    // a 5.x peer: the plain request still works, and a cut transfer leaves nothing behind, as before
+    string st = Pull(fport, null);
+    Check(st == "ok" && Same() && Files.From == 0 && Incoming() == 0 && Partials() == 0, "resume: plain (5.x) request still works: " + st);
+    Clear(); st = Pull(Relay(3 * MB), null);
+    Check(M(st, "^error") && Files.Cut && Incoming() == 0 && Partials() == 0, "resume: without it, a cut transfer leaves nothing: " + st);
+
+    // cut in the second file; a week-old partial goes, a recent one of other files stays until a transfer completes
+    string old = Path.Combine(dst, ".partial-0000000000000000"), other = Path.Combine(dst, ".partial-1111111111111111");
+    foreach (var p in new[] { old, other }) { Directory.CreateDirectory(p); File.WriteAllText(p + ".list", "F\t1\tx\n"); }
+    File.SetLastWriteTimeUtc(old + ".list", DateTime.UtcNow.AddDays(-8));
+    st = Pull(Relay(6 * MB), sig); long have = Files.Partial(dst, sig);
+    Check(M(st, "^error") && Files.Cut && have > 4 * MB && have < 6 * MB && Incoming() == 0 && Partials() == 4, "resume: a cut transfer keeps what arrived: " + st + ", " + have + " bytes");
+    Check(!Directory.Exists(old) && !File.Exists(old + ".list") && Directory.Exists(other), "resume: week-old partial cleaned up, recent one kept");
+    st = Pull(Relay(long.MaxValue), sig); long sent = relayed;
+    Check(st == "ok" && Same(), "resume: resumed transfer ends with identical files: " + st);
+    Check(Files.From == have && Files.Done == size && Files.Total == size && sent < size - have + 256 * 1024 && sent > size - have, "resume: only the rest was sent (" + sent + " of " + size + " bytes), progress counts what was here");
+    Check(Partials() == 0 && Incoming() == 0, "resume: partials gone once a transfer completed");
+
+    // a file changed between the tries: a changed write time is another signature (another partial); one that kept its
+    // size and write time fails the hash, and everything is sent again
+    Clear(); st = Pull(Relay(3 * MB), sig);
+    Check(M(st, "^error") && Files.Partial(dst, sig) > 2 * MB, "resume: cut in the first file: " + st);
+    long n0; long b0 = Files.Measure(offer, long.MaxValue, out n0); string s0 = Rules.OfferSig(Rules.FileOffer("a", offer, b0, n0));
+    var w = File.GetLastWriteTimeUtc(f1); var ch = File.ReadAllBytes(f1); ch[100] ^= 1; File.WriteAllBytes(f1, ch);
+    long n1; long b1 = Files.Measure(offer, long.MaxValue, out n1);
+    Check(Rules.OfferSig(Rules.FileOffer("b", offer, b1, n1)) != s0, "resume: an edited file is another offer signature");
+    File.SetLastWriteTimeUtc(f1, w);   // kept its write time: same signature, so only the hash can tell
+    st = Pull(Relay(long.MaxValue), sig); sent = relayed;
+    Check(st == "ok" && Same() && Files.From == 0 && sent >= size, "resume: a changed file is fetched again in full: " + st + ", " + sent + " bytes");
+
+    // cancel deletes the partial too
+    Clear(); Pull(Relay(3 * MB), sig);
+    Check(Partials() == 2, "resume: partial kept before cancel");
+    Files.Fetch("127.0.0.1", fport, Pk, Files.OfferId, dst, 1L << 30, null, sig); Files.Cancel(); Until(() => Files.Status != "busy", 15000);
+    Check(Files.Status == "cancelled" && Partials() == 0 && Incoming() == 0, "resume: cancel deletes the partial: " + Files.Status);
   }
 }

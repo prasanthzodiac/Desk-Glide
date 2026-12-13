@@ -38,6 +38,9 @@ public class Config {
   public Dictionary<string, int> PeerInputs = Ps.Map();
   public string FetchedSig = "";                      // DeskGlide 6: the last file offer fetched (Rules.OfferSig) and where it was saved, so
   public List<string> FetchedPaths = new();           // a restart or the same offer again pastes those instead of fetching them again
+  public bool HpAuto = true;                          // DeskGlide 6: headphones plugged in here take "Headphones are plugged into" (this PC only, not synced)
+  public string PeerMac = "";                        // DeskGlide 6: the other PC's MAC address, for Wake-on-LAN
+  public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
   public JsonObject Extra = new();   // unknown properties, kept as they were
 
   static readonly FieldInfo[] Props = Array.FindAll(typeof(Config).GetFields(), f => f.Name != nameof(Extra));

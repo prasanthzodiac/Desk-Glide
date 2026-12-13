@@ -126,6 +126,10 @@
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <StackPanel>
           <Border Style="{StaticResource CardBox}"><StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6"><TextBlock Style="{StaticResource Glyph}" Text="&#xE95E;"/><TextBlock Style="{StaticResource H}" Text="Health"/></StackPanel>
+            <StackPanel x:Name="HealthList"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;"/><TextBlock Style="{StaticResource H}" Text="Layout"/></StackPanel>
             <Grid x:Name="LayoutGrid" HorizontalAlignment="Center" Margin="0,12,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -208,6 +212,9 @@
               <RadioButton x:Name="HpMe" GroupName="hp" Style="{StaticResource Seg}"/>
               <RadioButton x:Name="HpPeer" GroupName="hp" Style="{StaticResource Seg}"/>
             </UniformGrid></Border></Border>
+            <CheckBox x:Name="HpAutoToggle" Style="{StaticResource Switch}" Margin="0,12,0,0"><StackPanel>
+              <TextBlock Text="Headphones follow automatically"/>
+              <TextBlock Style="{StaticResource Sub}" Text="Switch sound to the PC where headphones are plugged in."/></StackPanel></CheckBox>
             <Grid Margin="0,16,0,0"><TextBlock x:Name="VolLabel" TextTrimming="CharacterEllipsis" Margin="0,0,44,0"/><TextBlock x:Name="VolPct" HorizontalAlignment="Right" Foreground="{DynamicResource Fg2}"/></Grid>
             <Slider x:Name="Vol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" Margin="0,6,0,0"/>
             <Border Style="{StaticResource InsetBox}" Padding="12,9" Margin="0,14,0,0"><Grid>
@@ -285,6 +292,9 @@
             <CheckBox x:Name="DetachToggle" Style="{StaticResource Switch}" Margin="0,12,0,0"><StackPanel>
               <TextBlock Text="Take switched monitors off this PC's desktop" TextWrapping="Wrap"/>
               <TextBlock Style="{StaticResource Sub}" Text="So windows and the pointer can't get lost on a monitor that shows the other PC. Off by default: Windows rearranges windows each time, and it needs another screen to stay on."/></StackPanel></CheckBox>
+            <CheckBox x:Name="WakeToggle" Style="{StaticResource Switch}" Margin="0,12,0,0"><StackPanel>
+              <TextBlock Text="Wake the other PC when it sleeps" TextWrapping="Wrap"/>
+              <TextBlock Style="{StaticResource Sub}" Text="When it sleeps and the mouse hits its edge, or you press its hotkey or Switch monitor now. It needs Wake-on-LAN turned on in its BIOS and network adapter."/></StackPanel></CheckBox>
             <TextBlock Style="{StaticResource Label}" Text="Synergy log"/>
             <DockPanel><Button x:Name="BrowseLog" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0"/><TextBox x:Name="LogPath"/></DockPanel>
             <TextBlock x:Name="RoleText" Style="{StaticResource Sub}" Margin="0,4,0,0"/>

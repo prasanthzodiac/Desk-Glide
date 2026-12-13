@@ -14,7 +14,7 @@ Branch `dotnet`. `main` keeps shipping 5.3.x until 6.0 matches it feature for fe
   PC on 5.3.x while the other one updates.
 - **Self-test stays built in** (`--selftest`), no test framework: the user can run it on either PC, and
   it must not disturb a running DeskGlide (separate ports, no real input injection).
-- **No new dependencies** except Microsoft's `System.ServiceProcess.ServiceController` for the service.
+- **No new dependencies** except Microsoft's `System.ServiceProcess.ServiceController` for the service and `Concentus` 2.2.3 (Opus in pure managed code, MIT, no native DLL) for sound.
 
 ## Layout
 
@@ -44,7 +44,7 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
    ship a small DeskGlide.ps1 in the 6.0 zip that hands over to DeskGlide.exe --install.
 5. Then the roadmap: Phase 1 (other PC's log, previous log kept, fetch once, safe self-test),
    Phase 2 (resumable transfers, drag across the edge, headphones follow, Opus, wake the other PC,
-   health card), Phase 3 (code signing, 3+ PCs, admin control repairs itself).
+   health card), Phase 3 (code signing, admin control repairs itself). 3+ PCs: dropped (two PCs only).
 6. Later, after Phase 3: Phase 4, with **Share a window** first (one window of the other PC shown in a window
    here, without switching the monitor: Windows Graphics Capture + hardware video encoding), then rules by app,
    portable install (USB stick), phone as remote, and a Mac or Linux PC.
@@ -59,4 +59,5 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] window and tray ported (App/MainWindow.xaml, Tray.cs; `--shot <png> [--theme light]` renders the window safely beside a running copy)
 - [x] self-test ported and passing (310 checks)
 - [x] Phase 1: other PC's log, previous log kept, Copy diagnostics, fetch once, quieter hook watchdog
+- [x] Phase 2: resumable transfers (`resume` in cx; a cut transfer keeps `.partial-<hash>` in the drop folder and continues there, retried for 2 min)
 - [ ] tested on both PCs

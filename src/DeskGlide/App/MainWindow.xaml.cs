@@ -20,6 +20,8 @@ public partial class MainWindow : Window {
   bool refreshing; bool? dark; Point? drag; string monSig;
   readonly Dictionary<string, MonRow> monRows = new();
   class MonRow { public CheckBox Cb; public TextBlock Me, MeIn, Peer, PeerIn; }
+  readonly List<HRow> healthRows = new();
+  class HRow { public Grid G; public System.Windows.Shapes.Ellipse Dot; public TextBlock Area, Text; public Button Fix; public string FixId; }
 
   static readonly Dictionary<string, string> Light = new() {
     ["Bg"] = "#F3F3F3", ["Card"] = "#FFFFFF", ["Line"] = "#E5E5E5", ["Line2"] = "#C8C8C8", ["Inset"] = "#F5F5F5", ["Fg"] = "#1B1B1B", ["Fg2"] = "#5E5E5E",
@@ -66,6 +68,8 @@ public partial class MainWindow : Window {
     Toggle(MonToggle, core.SetMonitor);
     Toggle(PauseToggle, core.SetPaused);
     Toggle(DetachToggle, core.SetDetach);
+    Toggle(WakeToggle, core.SetWake);
+    Toggle(HpAutoToggle, core.SetHpAuto);
     Toggle(StartupToggle, core.SetStartup);
     Toggle(WizStartup, core.SetStartup);
     Picked(AFollow, () => core.SetAudio("follow")); Picked(ABoth, () => core.SetAudio("both")); Picked(AOff, () => core.SetAudio("off"));
@@ -249,10 +253,21 @@ public partial class MainWindow : Window {
     SvcWhy.Text = Rules.AdminStatus(me, C, S.Svc, core.AdminInstalled, busy, S.AdminWant, S.AdminKey != null);
     ShowIf(WizAdmin, C.KmHost != "" && !Ps.Eq(C.KmHost, me) && !svcOn);
 
+    // health
+    var hs = Rules.Health(me, C, S, paired, online, DateTime.UtcNow, core.AdminInstalled, busy);
+    while (healthRows.Count < hs.Count) AddHealthRow();
+    for (int i = 0; i < healthRows.Count; i++) {
+      var r = healthRows[i]; bool has = i < hs.Count; ShowIf(r.G, has); if (!has) continue;
+      var h = hs[i];
+      r.Dot.Fill = B(h.Color == "good" ? "Good" : h.Color == "warn" ? "Warn" : h.Color == "bad" ? "Bad" : "Fg2");
+      r.Area.Text = h.Area; r.Text.Text = h.Text; r.G.ToolTip = h.Detail != "" ? h.Detail : null;
+      r.FixId = h.Fix; r.Fix.Content = h.FixText; ShowIf(r.Fix, h.Fix != null);
+    }
+
     // sound
     AFollow.IsChecked = Ps.Eq(C.Audio, "follow"); ABoth.IsChecked = Ps.Eq(C.Audio, "both"); AOff.IsChecked = Ps.Eq(C.Audio, "off");
     HpMe.Content = me; HpPeer.Content = peer; HpPeer.IsEnabled = paired;
-    HpMe.IsChecked = Ps.Eq(C.Hp, me); HpPeer.IsChecked = paired && Ps.Eq(C.Hp, C.Peer);
+    HpMe.IsChecked = Ps.Eq(C.Hp, me); HpPeer.IsChecked = paired && Ps.Eq(C.Hp, C.Peer); HpAutoToggle.IsChecked = C.HpAuto;
     VolLabel.Text = "Volume of " + (Ps.Eq(C.Hp, me) ? peer : paired && Ps.Eq(C.Hp, C.Peer) ? "this PC" : "the other PC");
     if (S.VolAt == null && Vol.Value != C.Vol) Vol.Value = C.Vol;
     VolPct.Text = C.Vol + "%";
@@ -296,7 +311,7 @@ public partial class MainWindow : Window {
 
     // settings
     bool startup = core.StartupOn;
-    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach;
+    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake;
     HkMsg.Text = S.HkErr != "" ? S.HkErr : "The mouse stays where it is."; HkMsg.Foreground = B(S.HkErr != "" ? "Bad" : "Fg2");
     Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe);
     Put(FileLimit, C.FileLimitMB.ToString()); Put(PanicKey, C.PanicKey);
@@ -320,6 +335,29 @@ public partial class MainWindow : Window {
         : "Keyboard and mouse: not set. Choose in the Keyboard & mouse card.";
       Summary.Text = (paired ? "Paired with " + peer + "." : "Not paired yet. Pair in the Pairing card.") + "\n" + km
         + "\nMonitor: this PC on " + Rules.InputName(mi) + ", " + peer + " on " + Rules.InputName(pi) + ".\n" + hp;
+    }
+  }
+
+  void AddHealthRow() {   // a line of the Health card: dot, area, short text, and a fix button under it when there is one
+    var r = new HRow { G = new Grid { Margin = new Thickness(0, 6, 0, 0), Background = System.Windows.Media.Brushes.Transparent } };   // transparent: the tooltip shows anywhere on the line
+    r.G.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); r.G.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(134) }); r.G.ColumnDefinitions.Add(new ColumnDefinition());
+    r.G.RowDefinitions.Add(new RowDefinition()); r.G.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+    r.Dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 6, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+    r.Area = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+    r.Text = Styled(new TextBlock { Margin = new Thickness(0, 1.5, 0, 0) }, "Sub");
+    r.Fix = new Button { Padding = new Thickness(10, 2, 10, 3), FontSize = 12.5, Margin = new Thickness(0, 5, 0, 2), HorizontalAlignment = HorizontalAlignment.Left };
+    Grid.SetColumn(r.Area, 1); Grid.SetColumn(r.Text, 2); Grid.SetColumn(r.Fix, 1); Grid.SetColumnSpan(r.Fix, 2); Grid.SetRow(r.Fix, 1);
+    r.G.Children.Add(r.Dot); r.G.Children.Add(r.Area); r.G.Children.Add(r.Text); r.G.Children.Add(r.Fix);
+    r.Fix.Click += (s, e) => On(() => RunFix(r.FixId));
+    HealthList.Children.Add(r.G); healthRows.Add(r);
+  }
+  void RunFix(string id) {   // Rules.Health's fixes
+    switch (id) {
+      case "wake": core.WakePeer(); break;
+      case "firewall": Tell(core.OpenFirewall()); break;
+      case "monitor": core.SetMonitor(true); break;
+      case "cable": core.OpenCablePage(); break;
+      case "update": core.StartUpdate(); break;
     }
   }
 

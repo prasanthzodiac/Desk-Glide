@@ -270,6 +270,10 @@ public static class Dg {
   // Audio packet (sound and microphone): [session nonce:16][Encrypt(session key, nonce, [rate:4][channels:2][seq:2][16-bit PCM])].
   // The sender picks the nonce at random for each stream; the session key is the pairing key with that nonce. Each packet
   // also gets its own random IV (Encrypt). About 1.2 KB per 6 ms of 48 kHz stereo.
+  // DeskGlide 6 ('opus' in cx): channels | Opus (0x100) means the rest is one Opus frame of 10 ms instead of PCM, about 220 bytes
+  // per 10 ms of stereo. DeskGlide 5 never sets that byte and refuses it (channels must be 1 or 2), so it's sent only to a PC
+  // whose cx names 'opus'; a DeskGlide 6 receiver plays both.
+  public const int Opus = 0x100;
   static byte[] txNonce, txKey, txFor, rxNonce, rxKey, rxFor;
   public static void NewAudioSession() { txNonce = null; }
   public static byte[] MakePacket(byte[] key, int rate, int ch, ushort seq, byte[] pcm, int len) {
@@ -281,16 +285,54 @@ public static class Dg {
     txNonce.CopyTo(p, 0); e.CopyTo(p, 16); return p;
   }
   // The decrypted [rate][channels][seq][PCM], or null if it isn't from the paired PC, was changed, or makes no sense.
-  public static byte[] OpenPacket(byte[] key, byte[] p, out int rate, out int ch) {
-    rate = 0; ch = 0;
+  public static byte[] OpenPacket(byte[] key, byte[] p, out int rate, out int ch) { return OpenPacket(key, p, out rate, out ch, out _); }
+  public static byte[] OpenPacket(byte[] key, byte[] p, out int rate, out int ch, out bool opus) {
+    rate = 0; ch = 0; opus = false;
     if (key == null || p == null || p.Length < 16 + CryptoOverhead || p.Length > 16 + 8192 + CryptoOverhead) return null;
     if (rxNonce == null || rxFor != key || !Same(rxNonce, p, 0, 16)) {   // a new stream: derive its key once
       var n = new byte[16]; Buffer.BlockCopy(p, 0, n, 0, 16); rxKey = SessionKey(key, "audio", n); rxNonce = n; rxFor = key;
     }
     byte[] d = Decrypt(rxKey, rxNonce, p, 16, p.Length - 16);
-    if (d == null || d.Length < 10) return null;
+    if (d == null || d.Length < 9) return null;
     rate = BitConverter.ToInt32(d, 0); ch = BitConverter.ToUInt16(d, 4);
+    if ((ch & ~0xFF) == Opus) { opus = true; ch &= 0xFF; return ch >= 1 && ch <= 2 && OpusRate(rate) ? d : null; }
     return rate >= 8000 && rate <= 192000 && ch >= 1 && ch <= 2 && (d.Length - 8) % (ch * 2) == 0 ? d : null;
+  }
+
+  // ---------- Opus (Concentus, pure managed): 10 ms frames, one per packet ----------
+  // CELT only (restricted low delay): 2.5 ms of lookahead, and the lightest mode on the CPU. 64 kbit/s per channel.
+  public const int OpusBitsPerCh = 64000, OpusComplexity = 5;
+  public static bool OpusRate(int rate) { return rate == 48000 || rate == 24000 || rate == 16000 || rate == 12000 || rate == 8000; }
+  public static bool UseOpus(bool peerOpus, int rate) { return peerOpus && OpusRate(rate); }   // else PCM, which DeskGlide 5 plays
+#pragma warning disable CS0618   // the factory may pick a native libopus; DeskGlide wants the managed one everywhere
+  public static Concentus.Structs.OpusEncoder NewOpusEncoder(int rate, int ch) {
+    return new Concentus.Structs.OpusEncoder(rate, ch, Concentus.Enums.OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY) { Bitrate = ch * OpusBitsPerCh, Complexity = OpusComplexity };
+  }
+  public static Concentus.Structs.OpusDecoder NewOpusDecoder(int rate, int ch) { return new Concentus.Structs.OpusDecoder(rate, ch); }
+#pragma warning restore CS0618
+  // One Opus frame of the 16-bit PCM in pcm[0..len) (exactly 10 ms), as a packet (MakePacket)
+  public static byte[] MakeOpusPacket(byte[] key, Concentus.Structs.OpusEncoder enc, int rate, int ch, ushort seq, byte[] pcm, int len) {
+    var o = new byte[1275];   // Opus's largest frame
+    int n = enc.Encode(MemoryMarshal.Cast<byte, short>(pcm.AsSpan(0, len)), len / (ch * 2), o, o.Length);
+    return MakePacket(key, rate, ch | Opus, seq, o, n);
+  }
+  // Opus receive side: decodes an opened packet (OpenPacket) into pcm, as 16-bit samples. Packets lost on the way (a gap in
+  // seq of up to 5, 50 ms) are first filled in by Opus's concealment, so a lost packet is a smooth guess, not a click; a
+  // late or repeated packet (seq just behind) is dropped: its time was already played or concealed. Returns bytes written.
+  public class OpusIn {
+    Concentus.Structs.OpusDecoder dec; int rate, ch, frame, last = -1;
+    public int Concealed;
+    public int Decode(byte[] d, int r, int c, byte[] pcm) {
+      if (dec == null || r != rate || c != ch) { dec = NewOpusDecoder(r, c); rate = r; ch = c; last = -1; frame = r / 100; }
+      int seq = BitConverter.ToUInt16(d, 6), gap = last < 0 ? 0 : (ushort)(seq - last - 1), w = 0;
+      if (gap >= 0xFFF0) return 0;   // up to 16 behind the last one played: late or repeated
+      if (gap > 5) gap = 0;          // a new stream, the other PC restarted, or a long pause: nothing to conceal
+      last = seq;
+      var o = MemoryMarshal.Cast<byte, short>(pcm.AsSpan());
+      for (int i = 0; i < gap && (w + frame) * c <= o.Length; i++) { w += dec.Decode(ReadOnlySpan<byte>.Empty, o.Slice(w * c), frame); Concealed++; }
+      w += dec.Decode(d.AsSpan(8), o.Slice(w * c), o.Length / c - w);
+      return w * c * 2;
+    }
   }
 
   // ---------- audio threads: DeskGlide.ps1 sets these flags, the threads do the rest ----------
@@ -362,8 +404,70 @@ public static class Dg {
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCo {}
   [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IMMDeviceEnumerator {
-    int EnumAudioEndpoints(int flow, int mask, out IntPtr devices);
+    int EnumAudioEndpoints(int flow, int mask, out IMMDeviceCollection devices);
     int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
+    int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+    int RegisterEndpointNotificationCallback(IMMNotificationClient client);
+    int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
+  }
+  [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMMDeviceCollection { int GetCount(out int n); int Item(int i, out IMMDevice device); }
+  [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IMMNotificationClient {
+    void OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string id, int state);
+    void OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string id);
+    void OnDeviceRemoved([MarshalAs(UnmanagedType.LPWStr)] string id);
+    void OnDefaultDeviceChanged(int flow, int role, [MarshalAs(UnmanagedType.LPWStr)] string id);
+    void OnPropertyValueChanged([MarshalAs(UnmanagedType.LPWStr)] string id, PropKey key);
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct PropKey { public Guid Fmt; public int Pid; }
+  // Speakers plugged in or out, or a new default: Windows calls this on its own threads, so it only raises a flag that the app
+  // reads twice a second (anything slow in here would hold up Windows' audio).
+  public class EndpointWatch : IMMNotificationClient {
+    public void OnDeviceStateChanged(string id, int state) { EndpointsChanged = true; }
+    public void OnDeviceAdded(string id) { EndpointsChanged = true; }
+    public void OnDeviceRemoved(string id) { EndpointsChanged = true; }
+    public void OnDefaultDeviceChanged(int flow, int role, string id) { if (flow == 0) EndpointsChanged = true; }
+    public void OnPropertyValueChanged(string id, PropKey key) { }
+  }
+  public static volatile bool EndpointsChanged;
+  static IMMDeviceEnumerator watchEn; static EndpointWatch watch;   // kept alive: Windows holds the callback until the process ends
+  public static bool WatchEndpoints() {
+    if (watch != null) return true;
+    try { watchEn = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo(); var w = new EndpointWatch(); Check(watchEn.RegisterEndpointNotificationCallback(w)); watch = w; return true; }
+    catch { return false; }
+  }
+  // Headphones or a headset among this PC's working speakers (IsHeadphones); null if Windows can't say
+  public static bool? HeadphonesHere() {
+    try {
+      var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo(); IMMDevice dev; string def = null, id;
+      try { en.GetDefaultAudioEndpoint(0, 0, out dev); dev.GetId(out def); } catch { }   // no speaker at all: no default
+      IMMDeviceCollection list; Check(en.EnumAudioEndpoints(0, 1, out list));   // eRender, DEVICE_STATE_ACTIVE
+      int n; Check(list.GetCount(out n));
+      for (int i = 0; i < n; i++) {
+        list.Item(i, out dev); dev.GetId(out id);
+        using (var k = EndpointProps(id))
+          if (k != null && IsHeadphones(k.GetValue("{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},0") is int f ? f : 0, EndpointName(k),   // PKEY_AudioEndpoint_FormFactor
+                                        k.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},24") as string, id == def)) return true;   // PKEY_Device_EnumeratorName: USB, BTHENUM, HDAUDIO...
+      }
+      return false;
+    } catch { return null; }
+  }
+  // Headphones or a headset: Windows' form factor says so (Headphones 3 or Headset 5: a headphone jack, Bluetooth), or the
+  // default speaker is a USB or Bluetooth device whose name says so (USB headsets often call themselves Speakers). VB-Cable never.
+  public static bool IsHeadphones(int formFactor, string name, string bus, bool isDefault) {
+    if (IsVirtualCable(name ?? "")) return false;
+    if (formFactor == 3 || formFactor == 5) return true;
+    var ci = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+    return isDefault && System.Text.RegularExpressions.Regex.IsMatch(bus ?? "", "^(USB|BTH)", ci)
+        && System.Text.RegularExpressions.Regex.IsMatch(name ?? "", "head(set|phone)|ear(phone|bud)|hands-free|airpods|buds", ci);
+  }
+  static RegistryKey EndpointProps(string id) {
+    return id == null ? null : Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\" + id.Substring(id.LastIndexOf('.') + 1) + @"\Properties");
+  }
+  static string EndpointName(RegistryKey k) {   // "Speakers (USB Audio Device)"
+    string n = k.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string ?? "", d = k.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") as string ?? "";
+    return d == "" ? n : n + " (" + d + ")";
   }
   [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IMMDevice {
@@ -377,11 +481,7 @@ public static class Dg {
     try {
       var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo(); IMMDevice dev; string id;
       if (en.GetDefaultAudioEndpoint(0, 0, out dev) < 0 || dev.GetId(out id) < 0 || id == null) return "";
-      using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\" + id.Substring(id.LastIndexOf('.') + 1) + @"\Properties")) {
-        if (k == null) return "";
-        string n = k.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string ?? "", d = k.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") as string ?? "";
-        return d == "" ? n : n + " (" + d + ")";
-      }
+      using (var k = EndpointProps(id)) return k == null ? "" : EndpointName(k);
     } catch { return ""; }
   }
   // VB-Cable as the default speaker: this PC's sound goes into the virtual cable (silent), and on the PC that gets the
@@ -413,6 +513,8 @@ public static class Dg {
   static UdpClient udp; static ushort seq;
   static byte[] outBuf = new byte[4096]; static int outLen;
   const int ChunkFrames = 288;   // 6 ms at 48 kHz; 1152 bytes stereo, fits one UDP packet
+  public static volatile bool PeerOpus;   // the other PC plays Opus ('opus' in its cx): send that instead of PCM
+  static Concentus.Structs.OpusEncoder enc; static int encRate, encCh;
 
   static void InitCapture() {
     var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
@@ -429,7 +531,7 @@ public static class Dg {
     iid = typeof(IAudioCaptureClient).GUID;
     Check(client.GetService(ref iid, out o)); capture = (IAudioCaptureClient)o;
     Check(client.Start());
-    outLen = 0; capMode = mode; NewAudioSession();   // a new stream gets a new session key
+    outLen = 0; capMode = mode; enc = null; NewAudioSession();   // a new stream gets a new session key (and a fresh Opus encoder)
   }
 
   static void StopCapture() {
@@ -460,6 +562,9 @@ public static class Dg {
         if ((flags & 2) == 0) Marshal.Copy(data, raw, 0, raw.Length);   // 2 = SILENT: keep zeros
         Check(capture.ReleaseBuffer(frames));
         int och = Math.Min(srcCh, 2);   // ponytail: surround sound is cut to front left/right
+        // Opus when the other PC plays it (DeskGlide 6) and the rate is one Opus takes (44.1 kHz isn't: that stays PCM)
+        bool opus = UseOpus(PeerOpus, srcRate); int chunk = opus ? srcRate / 100 : ChunkFrames;
+        if (opus && (enc == null || encRate != srcRate || encCh != och)) { enc = NewOpusEncoder(srcRate, och); encRate = srcRate; encCh = och; }
         for (int f = 0; f < frames; f++) {
           for (int c = 0; c < och; c++) {
             int off = f * bpf + c * bps; float v;
@@ -470,8 +575,8 @@ public static class Dg {
             short s = ToPcm16(v);
             outBuf[outLen++] = (byte)s; outBuf[outLen++] = (byte)(s >> 8);
           }
-          if (outLen >= ChunkFrames * och * 2) {
-            byte[] pkt = MakePacket(Key, srcRate, och, seq++, outBuf, outLen); outLen = 0;
+          if (outLen >= chunk * och * 2) {
+            byte[] pkt = opus ? MakeOpusPacket(Key, enc, srcRate, och, seq++, outBuf, outLen) : MakePacket(Key, srcRate, och, seq++, outBuf, outLen); outLen = 0;
             IPEndPoint t = Target; if (t != null) { udp.Send(pkt, pkt.Length, t); sent++; }
           }
         }
@@ -507,6 +612,7 @@ public static class Dg {
   static IntPtr[] hdrs, datas; static bool[] busy;
   static Queue<byte[]> pending = new Queue<byte[]>();
   static byte[] fill; static int fillLen;
+  static readonly OpusIn opusIn = new OpusIn(); static readonly byte[] opusPcm = new byte[(5760 + 5 * 480) * 2 * 2];   // 120 ms (Opus's longest packet) + 5 concealed frames, stereo
 
   // Receives and plays for about ms milliseconds. Returns authenticated packets.
   static int PumpReceive(int ms) {
@@ -515,13 +621,15 @@ public static class Dg {
       byte[] p; IPEndPoint ep = null;
       try { p = rx.Receive(ref ep); } catch (SocketException) { Feed(); continue; }
       if (p.Length == KeepAlive.Length) continue;   // the other PC keeping its firewall open
-      int rate, ch; p = OpenPacket(Key, p, out rate, out ch);
+      int rate, ch; bool opus; p = OpenPacket(Key, p, out rate, out ch, out opus);
       if (p == null) { Bad++; continue; }
       got++;
       if (RecvMode == Sound && !RemoteOn) continue;   // follow mode: the mouse is on this PC, drop the other PC's sound
       if (wave == IntPtr.Zero || rate != wRate || ch != wCh || RecvDevice != wDev) OpenOut(rate, ch);
-      if (RecvMode == Sound) Scale(p, 8, p.Length - 8, Volume);   // the volume slider is for the other PC's sound, not its microphone
-      for (int i = 8, n = p.Length; i < n; ) {
+      int from = 8, n = p.Length;   // PCM after the 8-byte header; Opus decoded (with any lost packets concealed) into opusPcm
+      if (opus) { n = opusIn.Decode(p, rate, ch, opusPcm); p = opusPcm; from = 0; }
+      if (RecvMode == Sound) Scale(p, from, n - from, Volume);   // the volume slider is for the other PC's sound, not its microphone
+      for (int i = from; i < n; ) {
         int k = Math.Min(blockBytes - fillLen, n - i);
         Buffer.BlockCopy(p, i, fill, fillLen, k); fillLen += k; i += k;
         if (fillLen == blockBytes) { pending.Enqueue(fill); fill = new byte[blockBytes]; fillLen = 0; }

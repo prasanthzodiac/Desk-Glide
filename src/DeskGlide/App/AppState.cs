@@ -28,6 +28,7 @@ public class AppState {
   public UpdateJob Upd; public NewerRelease Newer; public string UpdMsg = ""; public DateTime StartedAt = DateTime.UtcNow;
   public int Cable = -1; public DateTime CableAt = DateTime.MinValue; public bool PeerCable; public string OutName = ""; public bool OutCable, PeerOutCable;
   public FileOffer Offer, PeerOffer; public string FetchedId = "", FetchSig = "", Pasted = "", FileMsg = ""; public bool FileErr; public string[] FileSaved = new string[0];
+  public DateTime? RetryUntil; public DateTime RetryAt;   // a cut transfer: resumed while the other PC is back before RetryUntil, tried again from RetryAt
   public long Hk, HkSeen; public string HkTo = ""; public bool? LastSa; public string HkErr = ""; public MsgWin MsgWin;
   public List<MonInfo> Mons = new(); public DateTime MonAt = DateTime.MinValue;
   public Link Link; public DateTime LinkAt = DateTime.MinValue; public string LinkWant;
@@ -35,6 +36,7 @@ public class AppState {
   public bool Psave; public DateTime PsaveAt = DateTime.MinValue;
   public ClipOffer ClipOffer, PeerClip; public string ClipGot = "", ClipSig = ""; public DateTime ClipSetAt = DateTime.MinValue; public DateTime? ClipBusyAt;
   public SvcStatus Svc; public byte[] AdminKey; public AdminPending AdminPend; public bool AdminWant; public DateTime? AdminUntil;
+  public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
 }
 
 public class MonInfo { public string Id, Path, Name; }

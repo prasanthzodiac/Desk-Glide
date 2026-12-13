@@ -11,6 +11,7 @@ public partial class AppCore {
   public List<PlanItem> SwitchPlan() { return Rules.SwitchPlan(S.Mons, C.MonOff, S.PeerInputs, S.PeerInput); }   // empty: the "Switch now" button is off
 
   public void SwitchMonitor() {   // to the other PC; also the "Switch now" button
+    AutoWake();   // it sleeps: wake it first (a monitor switched to a sleeping PC shows nothing)
     var plan = SwitchPlan();
     if (plan.Count == 0) { S.MonMsg = "Can't switch yet: " + PeerLabel + "'s input isn't known, or no monitor is set to switch. Show " + PeerLabel + " on the monitor once."; S.MonErr = true; Say(S.MonMsg); return; }
     S.MonErr = false;
@@ -71,7 +72,7 @@ public partial class AppCore {
       else line += " Show " + peer + " on it once so DeskGlide learns its input.";
       lines.Add(line);
     }
-    S.MonErr = lines.Any(l => l.Contains("didn't answer"));
+    S.MonErr = lines.Any(l => l.Contains("didn't answer")); S.Ddc = !lines.All(l => l.Contains("didn't answer"));
     S.MonMsg = string.Join("\n", lines) + (!C.Monitor ? "\nMonitor follows mouse is off, so nothing switches by itself." : "");
   }
 
@@ -86,6 +87,7 @@ public partial class AppCore {
       S.InputOk = true;
       if (!C.Inputs.TryGetValue(m.Id, out int had) || had != v) { C.Inputs[m.Id] = v; changed = true; Say("This PC is on input " + v + " of " + m.Name + "."); }
     }
+    S.Ddc = answered;
     if (!answered) Once("ddc", "The monitor does not answer DDC/CI. Turn on DDC/CI in the monitor's menu.", "error");
     int first = S.Mons.Count > 0 && C.Inputs.TryGetValue(S.Mons[0].Id, out int f0) ? f0 : 0;   // 'i' for DeskGlide 3 peers and the setup guide
     if (first != 0 && first != C.Input) { C.Input = first; changed = true; }
