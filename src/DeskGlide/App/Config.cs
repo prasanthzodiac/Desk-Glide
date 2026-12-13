@@ -87,7 +87,9 @@ public class Config {
     }
     foreach (var kv in Extra) o[kv.Key] = kv.Value?.DeepClone();
     // UTF-8 with a BOM, as PowerShell 5.1's Set-Content -Encoding UTF8: DeskGlide 5.x reads it back correctly
-    File.WriteAllText(path + ".tmp", o.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(true));
+    // relaxed escaping: a local file, not HTML, so "Ctrl+Alt+Right" stays readable instead of "Ctrl+Alt..."
+    var opt = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    File.WriteAllText(path + ".tmp", o.ToJsonString(opt), new UTF8Encoding(true));
     File.Move(path + ".tmp", path, true);
   }
 
