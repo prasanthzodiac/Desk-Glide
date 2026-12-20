@@ -17,7 +17,8 @@ static class Program {
     if (o.Wait > 0) try { using var p = Process.GetProcessById(o.Wait); p.WaitForExit(30000); } catch { }   // the copy that installed this update quits first
     if (o.ServiceSetup || o.ServiceRemove || o.ServiceRepair) return AdminClient.Run(o);
     if (o.Install || o.Uninstall) {
-      try { Show(Install.Run(o), false); return 0; } catch (Exception e) { Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
+      // exit codes for the Microsoft Store: 0 installed (or removed), 1 failed
+      try { var said = Install.Run(o); if (!o.Silent) Show(said, false); return 0; } catch (Exception e) { if (!o.Silent) Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
     }
     if (o.Shot != null) return Shot(o);
     return App(o);
@@ -30,6 +31,7 @@ static class Program {
     using var showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\DeskGlide-show-" + o.Port);
     bool owned; try { owned = mutex.WaitOne(0); } catch (AbandonedMutexException) { owned = true; }
     if (!owned) { showEvt.Set(); if (o.Console) Console.WriteLine("DeskGlide is already running; showing its window."); return 0; }
+    if (Install.SamePath(Path.GetDirectoryName(Environment.ProcessPath), Install.AppDir(o.DataDir))) try { Install.Register(Environment.ProcessPath); } catch { }   // Settings > Apps shows this version
     var core = new AppCore(o, showEvt);
     Tray tray = null; MainWindow win = null;
     void ShowWin() { win ??= new MainWindow(core, tray != null); win.ShowWindow(); }   // made the first time it is shown

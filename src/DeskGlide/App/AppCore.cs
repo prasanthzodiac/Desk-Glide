@@ -224,6 +224,7 @@ public partial class AppCore {
 // Command line options (DeskGlide.ps1's parameters). Any of -Name, --name or --na-me works: dashes and case are ignored.
 public class AppOptions {
   public bool Console, ShowWindow, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
+  public bool Silent;                                               // --install / --uninstall without messages (the Microsoft Store runs it so)
   public bool Install, Uninstall, ServiceSetup, ServiceRemove, ServiceRepair;   // modes; the Service ones run elevated, started by the app
   public string SetupKey, SetupPeer, SetupPeerName;                 // --service-setup: the pairing key, the other PC's address and name
   public string PairCode;                                           // pair at startup without the window

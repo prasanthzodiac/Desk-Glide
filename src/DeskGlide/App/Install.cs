@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace DeskGlide;
 
-// DeskGlide.exe --install / --uninstall. DeskGlide runs from its own copy in %LOCALAPPDATA%\DeskGlide\app, so the
+// DeskGlide.exe --install / --uninstall [--silent]. DeskGlide runs from its own copy in %LOCALAPPDATA%\DeskGlide\app, so the
 // downloaded folder can be moved or deleted and updates have one place to go. Shortcuts in Startup (runs it in the tray),
 // the Start menu and on the Desktop (open the window; a second start only shows the running copy's window).
 public static class Install {
@@ -22,6 +22,23 @@ public static class Install {
   }
   public static void SetStartup(bool on, string exe) { if (on) NewLnk(StartupLnk, exe, ""); else File.Delete(StartupLnk); }
 
+  // The entry in Settings > Apps (and what the Microsoft Store looks for): this user's, so no admin rights. Written again
+  // at every start of the installed copy, so its version follows DeskGlide's own updates.
+  const string ArpKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DeskGlide";
+  public static Dictionary<string, object> ArpValues(string exe, string version) {
+    string q = "\"" + exe + "\"";
+    return new Dictionary<string, object> {
+      ["DisplayName"] = "DeskGlide", ["DisplayVersion"] = version, ["Publisher"] = "DeskGlide", ["DisplayIcon"] = exe + ",0",
+      ["InstallLocation"] = Path.GetDirectoryName(exe), ["UninstallString"] = q + " --uninstall", ["QuietUninstallString"] = q + " --uninstall --silent",
+      ["URLInfoAbout"] = "https://github.com/prasanthzodiac/Desk-Glide", ["NoModify"] = 1, ["NoRepair"] = 1,
+      ["EstimatedSize"] = File.Exists(exe) ? (int)(new FileInfo(exe).Length / 1024) : 0
+    };
+  }
+  public static void Register(string exe) {
+    using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ArpKey);
+    foreach (var v in ArpValues(exe, AppCore.Version)) k.SetValue(v.Key, v.Value);
+  }
+
   // Returns the lines to show the user
   public static List<string> Run(AppOptions o) {
     var said = new List<string>();
@@ -34,6 +51,7 @@ public static class Install {
         if (!AdminClient.RunElevated("--service-remove", true)) said.Add("Admin control stays installed: Windows' permission wasn't given.");
       }
       SetStartup(false, exe); foreach (string l in AppLnks) File.Delete(l);
+      Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(ArpKey, false);
       if (SamePath(Path.GetDirectoryName(self), appDir))   // can't delete the running exe: a hidden cmd does once this has quit
         Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + appDir + "\"") { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
       else try { Directory.Delete(appDir, true); } catch { }
@@ -46,8 +64,9 @@ public static class Install {
       foreach (string f in Extras) { string s = Path.Combine(Path.GetDirectoryName(self), f); if (File.Exists(s)) File.Copy(s, Path.Combine(appDir, f), true); }
     }
     Unblock(exe); foreach (string f in Extras) Unblock(Path.Combine(appDir, f));
-    SetStartup(true, exe); foreach (string l in AppLnks) NewLnk(l, exe, "--show-window");
-    Process.Start(new ProcessStartInfo(exe, "--show-window") { UseShellExecute = false, WorkingDirectory = appDir })?.Dispose();
+    SetStartup(true, exe); foreach (string l in AppLnks) NewLnk(l, exe, "--show-window"); Register(exe);
+    // --silent (the Microsoft Store's install): no window, DeskGlide starts in the tray
+    Process.Start(new ProcessStartInfo(exe, o.Silent ? "" : "--show-window") { UseShellExecute = false, WorkingDirectory = appDir })?.Dispose();
     said.Add("DeskGlide is installed in " + appDir + " and running. Its window is open, and its icon is in the taskbar tray. Open it again from the Start menu or the Desktop shortcut.");
     return said;
   }

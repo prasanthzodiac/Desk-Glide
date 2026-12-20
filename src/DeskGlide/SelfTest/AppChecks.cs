@@ -206,6 +206,10 @@ public static partial class SelfTest {
     string target = sc.TargetPath, args = sc.Arguments, icon = sc.IconLocation;
     Check(Ps.Eq(Path.GetFileName(target), "DeskGlide.exe") && args == "--show-window" && M(icon, @"\\DeskGlide\.exe,0$"), "app shortcut opens the window: " + target + " " + args + " (icon " + icon + ")");
 
+    var arp = Install.ArpValues(@"C:\Users\u\AppData\Local\DeskGlide\app\DeskGlide.exe", "6.0.0");
+    Check((string)arp["UninstallString"] == "\"C:\\Users\\u\\AppData\\Local\\DeskGlide\\app\\DeskGlide.exe\" --uninstall" && ((string)arp["QuietUninstallString"]).EndsWith("--uninstall --silent")
+      && (string)arp["DisplayVersion"] == "6.0.0" && (string)arp["InstallLocation"] == @"C:\Users\u\AppData\Local\DeskGlide\app" && (int)arp["NoModify"] == 1, "Settings > Apps entry: uninstall commands quoted, version, folder");
+    Check(AppOptions.Parse(new[] { "--install", "--silent" }).Silent && AppOptions.Parse(new[] { "/install", "/silent" }).Silent, "--silent and /silent for the Microsoft Store");
     using (var bmp = Dg.DrawIcon(16, 1)) Check(bmp.GetPixel(4, 7).R < 60 && bmp.GetPixel(11, 7).R > 100, "icon: this PC half highlighted");
     using (var bmp = Dg.DrawIcon(16, 2)) Check(bmp.GetPixel(4, 7).R > 100 && bmp.GetPixel(11, 7).R < 60, "icon: other PC half highlighted");
   }
