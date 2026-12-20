@@ -215,10 +215,9 @@ public static partial class Rules {   // Health.cs: the window's Health card
   // DeskGlide 6 adds cx (what this PC can do beyond 5.3, by name: 'log' = sends its log on the file port, request "log:")
   // and w in fo (the files' newest write time), and mac (this PC's MAC on the adapter toward the other PC, for Wake-on-LAN).
   // With 'drag' in cx, dr: a file drag caught at the edge here, the id of the offer in fo (App/Drag.cs).
-  // With 'share' in cx (Share a window, Share/Share.cs), sh: the window shared from here { id; t = title; w; h; c = the other PC
-  // may control it }, and shx: the id of the other PC's share whose viewer was closed here (it stops sharing).
+  // 'share' (sh, shx: Share a window) was in early 6.0 test builds only and is gone; a peer still sending them is ignored.
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "share" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -228,7 +227,7 @@ public static partial class Rules {   // Health.cs: the window's Health card
       ["hk"] = Ps.NowMs - s.Hk < 10000 ? s.Hk : 0, ["ha"] = s.HkTo,
       ["fo"] = cfg.Files ? s.Offer?.Json() : null, ["mc"] = cfg.Mic, ["vc"] = s.Cable >= 0,
       ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable,
-      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["sh"] = s.MyShare?.Json(), ["shx"] = s.ShareClosed != "" ? s.ShareClosed : null, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null
+      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

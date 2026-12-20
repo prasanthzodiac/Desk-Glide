@@ -29,7 +29,6 @@ public static partial class SelfTest {
       Area("pairing and encryption", CryptoChecks);
       Area("update", UpdateChecks);
       Area("files and clipboard", TransferChecks);
-      Area("share a window", ShareChecks);   // after the files: it uses their test file port
       Area("drag across the edge", DragChecks);
       Area("link", LinkChecks);
       if (!quick) Area("link loopback", LoopbackChecks);
@@ -42,7 +41,6 @@ public static partial class SelfTest {
         Console.WriteLine("service: " + svcChecks + " security checks");
         Console.WriteLine("--quick: link loopback, hotspot and service console-mode tests skipped");
       }
-      Console.WriteLine(shareSummary);
       Area("install", InstallChecks);
       Area("config", ConfigChecks);
       Area("logs, diagnostics, fetch once", DiagChecks);

@@ -8,7 +8,7 @@ namespace DeskGlide;
 sealed class Tray : IDisposable {
   readonly AppCore core; readonly NotifyIcon icon;
   readonly Icon[] icons;   // ponytail: 4 HICONs, made once, never freed
-  readonly ToolStripMenuItem mon, follow, both, off, hpMe, hpPeer, share, pause, start;
+  readonly ToolStripMenuItem mon, follow, both, off, hpMe, hpPeer, pause, start;
 
   public Tray(AppCore core, Action show) {
     this.core = core;
@@ -25,7 +25,6 @@ sealed class Tray : IDisposable {
     var hp = Item(menu.Items, "Headphones are plugged into", null);
     hpMe = Item(hp.DropDownItems, core.Name, () => core.SetHp(core.Name));
     hpPeer = Item(hp.DropDownItems, "the other PC", () => core.SetHp(core.C.Peer));
-    share = Item(menu.Items, "Share a window...", () => { if (core.Sharing) core.StopShare(); else core.AskSharePick(); });   // the window lists the windows
     pause = Item(menu.Items, "Pause", () => core.SetPaused(!core.C.Paused));
     start = Item(menu.Items, "Start with Windows", () => core.SetStartup(!core.StartupOn));
     menu.Items.Add(new ToolStripSeparator());
@@ -51,7 +50,6 @@ sealed class Tray : IDisposable {
     follow.Checked = Ps.Eq(C.Audio, "follow"); both.Checked = Ps.Eq(C.Audio, "both"); off.Checked = Ps.Eq(C.Audio, "off");
     hpMe.Text = core.Name + " (this PC)"; hpMe.Checked = Ps.Eq(C.Hp, core.Name);
     hpPeer.Text = core.PeerLabel; hpPeer.Enabled = core.Paired; hpPeer.Checked = C.Hp != "" && Ps.Eq(C.Hp, C.Peer);
-    share.Text = core.ShareMenuText(out bool can); share.Enabled = can;   // greyed with the reason: not paired, not connected, an older DeskGlide there
   }
 
   public void Refresh() {   // every tick (twice a second): cheap, both setters skip an unchanged value

@@ -107,7 +107,6 @@ public static class Files {
       if (lg == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "log", lg, ref tx);
       return;
     }
-    if (id.StartsWith("share:")) { Share.Serve(s, k, id.Substring(6), rx, tx); return; }   // DeskGlide 6 ('share' in cx): Share a window, Share/Share.cs
     int si = 0; long sn = 0; string want = null; string[] rq = id.StartsWith("resume:") ? id.Substring(7).Split('\t') : null;
     if (rq != null) { id = rq.Length == 4 && int.TryParse(rq[1], out si) && long.TryParse(rq[2], out sn) && si >= 0 && sn >= 0 ? rq[0] : ""; want = rq.Length == 4 ? rq[3] : ""; }
     string[] paths = OfferPaths;

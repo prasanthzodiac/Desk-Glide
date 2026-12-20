@@ -45,9 +45,7 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 5. Then the roadmap: Phase 1 (other PC's log, previous log kept, fetch once, safe self-test),
    Phase 2 (resumable transfers, drag across the edge, headphones follow, Opus, wake the other PC,
    health card), Phase 3 (code signing, admin control repairs itself). 3+ PCs: dropped (two PCs only).
-6. Later, after Phase 3: Phase 4, with **Share a window** first (one window of the other PC shown in a window
-   here, without switching the monitor: Windows Graphics Capture + hardware video encoding), then rules by app,
-   portable install (USB stick), phone as remote, and a Mac or Linux PC.
+6. Later, after Phase 3: Phase 4: rules by app, portable install (USB stick), phone as remote, and a Mac or Linux PC.
 
 ## Status
 
@@ -61,5 +59,5 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] Phase 1: other PC's log, previous log kept, Copy diagnostics, fetch once, quieter hook watchdog
 - [x] Phase 2: resumable transfers (`resume` in cx; a cut transfer keeps `.partial-<hash>` in the drop folder and continues there, retried for 2 min)
 - [x] Phase 2: drag across the edge (`drag` in cx, `dr` in the state message: App/Drag.cs); needs testing by hand on two PCs
-- [x] Phase 4, Share a window (`share` in cx; src/DeskGlide/Share): Windows.Graphics.Capture, JPEG frames on the file port, input back; H.264 later
+- [x] Share a window built (Windows.Graphics.Capture, `share` in cx), then removed: not needed with one monitor; target back to `net11.0-windows`
 - [ ] tested on both PCs

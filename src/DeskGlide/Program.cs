@@ -35,7 +35,7 @@ static class Program {
     void ShowWin() { win ??= new MainWindow(core, tray != null); win.ShowWindow(); }   // made the first time it is shown
     try {
       if (!o.Console) tray = new Tray(core, ShowWin);   // --console: output to the console instead
-      core.Updated += () => { tray?.Refresh(); win?.Refresh(); ShareViewer.Sync(core); };   // Sync: the other PC's shared window opens here
+      core.Updated += () => { tray?.Refresh(); win?.Refresh(); };
       core.ShowRequested += ShowWin;
       core.ExitRequested += System.Windows.Forms.Application.Exit;
       core.Start();
@@ -73,7 +73,6 @@ static class Program {
       core.S.PeerInput = core.C.PeerIn; core.S.PeerInputs = core.C.PeerInputs;
       core.S.IconState = core.C.Paused || core.C.Peer == "" ? 3 : 0;
       core.RefreshMonitors();   // lists them only, no DDC/CI
-      if (o.ShotViewer) return ShareViewer.Shot(core, png) ? 0 : 1;
       var win = new MainWindow(core, false, true);
       win.ShowWindow();
       var t = new System.Windows.Forms.Timer { Interval = 1500 };   // layout, fonts and images settle first

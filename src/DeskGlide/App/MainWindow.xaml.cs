@@ -117,10 +117,6 @@ public partial class MainWindow : Window {
     Click(WizNext, () => ShowWizard(core.S.Wiz >= 6 ? 0 : core.S.Wiz + 1));
     Click(WizBack, () => ShowWizard(core.S.Wiz - 1));
     Click(WizSkip, () => ShowWizard(0));
-    Click(ShareGo, () => { if (core.Sharing) core.StopShare(); else OpenSharePicker(); });
-    Click(ShareCancel, () => ShowIf(SharePick, false));
-    Toggle(ShareCtl, core.SetShareControl);
-    core.SharePickRequested += OpenSharePicker;   // the tray's "Share a window"
     // drag the other PC's screen around this one, like Windows' display settings
     BoxPeer.RenderTransform = new TranslateTransform(); BoxPeer.Cursor = Cursors.SizeAll;
     BoxPeer.MouseLeftButtonDown += (s, e) => { if (core.Paired) { drag = e.GetPosition(LayoutGrid); BoxPeer.CaptureMouse(); } };
@@ -134,30 +130,6 @@ public partial class MainWindow : Window {
     return MessageBox.Show(this, text, "DeskGlide: admin control", MessageBoxButton.OKCancel, on ? MessageBoxImage.Information : MessageBoxImage.Question) == MessageBoxResult.OK;
   }
   void Tell(string msg) { if (msg != null) MessageBox.Show(this, msg, "DeskGlide"); }
-
-  // Share a window: the windows Alt+Tab would show, one row each (icon, title, app); a click shares it. Listed when opened,
-  // not on every refresh. ponytail: a list instead of Windows' GraphicsCapturePicker: no COM window-owner dance, works the
-  // same on Windows 10 and 11, and the other PC could ask for this list later.
-  void OpenSharePicker() {
-    if (core.Sharing) return;
-    string text = core.ShareMenuText(out bool can);
-    if (!can) { Tell(text + "."); return; }
-    ShareList.Children.Clear();
-    foreach (var w in Share.Windows()) {
-      var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition());
-      var ic = new System.Windows.Controls.Image { Width = 16, Height = 16, Margin = new Thickness(0, 2, 10, 0), VerticalAlignment = VerticalAlignment.Top };
-      try { var h = Share.Icon(w.Hwnd); if (h != IntPtr.Zero) ic.Source = Imaging.CreateBitmapSourceFromHIcon(h, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(16, 16)); } catch { }
-      var t = new StackPanel(); Grid.SetColumn(t, 1);
-      t.Children.Add(new TextBlock { Text = w.Title, TextTrimming = TextTrimming.CharacterEllipsis });
-      if (w.Process != "") t.Children.Add(Styled(new TextBlock { Text = w.Process }, "Sub"));
-      g.Children.Add(ic); g.Children.Add(t);
-      var b = Styled(new Button { Content = g, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = w.Title }, "WinRow");
-      IntPtr hw = w.Hwnd; Click(b, () => { ShowIf(SharePick, false); Tell(core.StartShare(hw)); });
-      ShareList.Children.Add(b);
-    }
-    if (ShareList.Children.Count == 0) ShareList.Children.Add(Styled(new TextBlock { Text = "No windows to share. Open the app you want to show first.", Margin = new Thickness(10, 8, 10, 8) }, "Sub"));
-    ShowIf(SharePick, true); ShareCard.BringIntoView();
-  }
 
   void DropPeer() {   // the side of this PC's box where the other box was let go
     if (drag == null) return;
@@ -318,17 +290,6 @@ public partial class MainWindow : Window {
     MicWhy.Text = Rules.MicStatus(me, C, paired, online, S.Active, S.PeerVer, S.PeerCable, S.Cable);
     MicDot.Fill = B(Dg.SendMode == Dg.Mic || Dg.RecvMode == Dg.Mic ? "Good" : "Fg2");
     ShowIf(CableRow, !Ps.Eq(C.Mic, "off") && paired && ((Ps.Eq(C.Hp, C.Peer) && S.Cable < 0) || (Ps.Eq(C.Hp, me) && !S.PeerCable)));
-
-    // share a window
-    string shText = core.ShareMenuText(out bool shCan);
-    ShareIntro.Text = "Show one window of this PC in a window on " + peer + ", live, and use it there with its mouse and keyboard. The monitor doesn't switch.";
-    ShareGo.Content = core.Sharing ? "Stop sharing" : "Share a window..."; ShareGo.IsEnabled = shCan;
-    ShareMsg.Text = core.Sharing ? "Sharing \u201c" + Share.Short(S.MyShare.T, 60) + "\u201d. " + core.ShareStatus
-      : shCan ? "" : !paired ? "Pair with your other PC first." : !online ? peer + " isn't connected."
-      : peer + " needs a newer DeskGlide 6 to show shared windows. Update DeskGlide there.";
-    ShowIf(ShareMsg, ShareMsg.Text != ""); if (!shCan || core.Sharing) ShowIf(SharePick, false);
-    SharePickLabel.Text = "Pick the window to show on " + peer;
-    ShareCtl.IsChecked = C.ShareControl; ShareCtlText.Text = "Let " + peer + " control the shared window";
 
     // pairing
     double waited = (DateTime.UtcNow - S.PairStart).TotalSeconds;
