@@ -3,12 +3,12 @@ using System.Linq;
 namespace DeskGlide;
 
 // A line of the window's Health card. Color: good, warn, bad or off. Detail: the full status text (the tooltip).
-// Fix: what its button does ("wake", "firewall", "monitor", "cable", "update"), FixText its label; null = no button.
+// Fix: what its button does ("wake", "firewall", "monitor", "cable", "update", "admin"), FixText its label; null = no button.
 public class HealthRow { public string Area, Color, Text, Detail = "", Fix, FixText; }
 
 public static partial class Rules {
   // One line per area, from the same state and status texts as the cards. Cheap: it runs with every refresh of the window.
-  public static List<HealthRow> Health(string me, Config cfg, AppState s, bool paired, bool online, DateTime now, bool adminInstalled = false, bool adminBusy = false) {
+  public static List<HealthRow> Health(string me, Config cfg, AppState s, bool paired, bool online, DateTime now, bool adminInstalled = false, bool adminBusy = false, string adminRepair = null) {
     string peer = Has(cfg.Peer) ? cfg.Peer : "the other PC";
     var o = new List<HealthRow>();
     HealthRow Row(string area, string color, string text, string detail = "") { var r = new HealthRow { Area = area, Color = color, Text = text, Detail = detail ?? "" }; o.Add(r); return r; }
@@ -82,6 +82,7 @@ public static partial class Rules {
     // admin control (optional, so off is grey)
     string ad = AdminStatus(me, cfg, s.Svc, adminInstalled, adminBusy, s.AdminWant, s.AdminKey != null);
     if (adminBusy) Row("Admin control", "warn", "Finish in the admin window", ad);
+    else if (adminRepair != null) { var r = Row("Admin control", "bad", adminRepair, "Repair puts this DeskGlide in as the service again, after one Windows prompt. Its pairing is kept."); r.Fix = "admin"; r.FixText = "Repair admin control"; }
     else if (svcOn) Row("Admin control", "good", "On", ad);
     else if (kmHere) Row("Admin control", cfg.PeerAdmin ? (s.AdminKey != null ? "good" : "bad") : "off", cfg.PeerAdmin ? (s.AdminKey != null ? "On at " + peer : "Not paired: turn it off and on at " + peer) : "Off (optional)", ad);
     else if (s.Svc != null) Row("Admin control", "bad", "Not paired: turn it off and on again", ad);
@@ -96,5 +97,16 @@ public static partial class Rules {
     else if (cfg.UpdateAt == 0) Row("Updates", "off", "Not checked yet");
     else Row("Updates", "good", "Up to date");
     return o;
+  }
+
+  // Admin control needs repairing (Health's fix "admin"): why, in plain words, or null. five: DeskGlide 5's compiled
+  // DeskGlideService.exe is still there; svc/svcWrite: the installed DeskGlide.exe's version and file time (null: none);
+  // answers: its pipe replied. Same version but an older file = an earlier build (test builds keep 6.0.0). Never offered
+  // for a service newer than this app: that would go back.
+  public static string AdminRepair(bool installed, bool five, bool answers, Version svc, DateTime svcWrite, Version app, DateTime appWrite) {
+    if (!installed) return null;
+    if (five) return "DeskGlide 5's service is still installed";
+    if (svc != null && app != null && (svc < app || (svc == app && svcWrite < appWrite.AddMinutes(-1)))) return "The service is an older DeskGlide (" + svc.ToString(3) + ")";
+    return answers ? null : "The service doesn't answer";
   }
 }

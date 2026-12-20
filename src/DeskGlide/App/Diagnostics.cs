@@ -25,7 +25,7 @@ public partial class AppCore {
     sb.Append("Keyboard and mouse: " + Rules.LinkStatus(Name, C, Paired, PeerOnline, S.PeerVer, l, S.Synergy, S.Svc) + "\r\n");
     if (l != null && l.Up && l.Rtt >= 0)
       sb.Append(string.Format(CultureInfo.InvariantCulture, "Connection: {0}, round trip {1:0.0} ms, jitter {2:0.0} ms, packet loss {3:0.#}%\r\n", Rules.LinkQuality(l.Rtt, l.Jitter, l.Loss), l.Rtt, l.Jitter, l.Loss));
-    sb.Append("Admin control: " + Rules.AdminStatus(Name, C, S.Svc, AdminInstalled, AdminBusy, S.AdminWant, S.AdminKey != null) + "\r\n");
+    sb.Append("Admin control: " + Rules.AdminStatus(Name, C, S.Svc, AdminInstalled, AdminBusy, S.AdminWant, S.AdminKey != null) + (AdminRepair != null ? " Needs repair: " + AdminRepair + "." : "") + "\r\n");
     sb.Append("Settings: " + Rules.SafeSettings(C) + "\r\n\r\nLast log lines:\r\n");
     var r = RecentLines; foreach (var x in r.Skip(Math.Max(0, r.Length - 100))) sb.Append(x).Append("\r\n");
     return Scrub(sb.ToString());

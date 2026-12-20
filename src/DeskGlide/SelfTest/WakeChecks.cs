@@ -74,6 +74,15 @@ public static partial class SelfTest {
     s.Svc = Rules.SvcState("ok enabled=1 paired=0"); c.KmHost = "PC-B";
     Check(R(Rules.Health("PC-A", c, s, true, true, now), "Admin control").Color == "bad", "health: admin service not paired");
     Check(R(Rules.Health("PC-A", c, s, true, true, now, false, true), "Admin control").Color == "warn", "health: admin setup open");
+    var rp = R(Rules.Health("PC-A", c, s, true, true, now, true, false, "The service doesn't answer"), "Admin control");
+    Check(rp.Color == "bad" && rp.Fix == "admin" && rp.Text == "The service doesn't answer", "health: admin control needs repair: fix button");
+    Version v6 = new(6, 0, 0, 0), v61 = new(6, 1, 0, 0); DateTime t0 = now.AddDays(-1);
+    Check(Rules.AdminRepair(false, false, false, null, t0, v6, now) == null, "repair: not installed, nothing to repair");
+    Check(Rules.AdminRepair(true, true, true, null, t0, v6, now) == "DeskGlide 5's service is still installed", "repair: DeskGlide 5's compiled service");
+    Check(Rules.AdminRepair(true, false, true, v6, now, v61, now) == "The service is an older DeskGlide (6.0.0)", "repair: older version");
+    Check(Rules.AdminRepair(true, false, true, v6, t0, v6, now) != null && Rules.AdminRepair(true, false, true, v6, now.AddSeconds(-30), v6, now) == null, "repair: same version, earlier build (a minute's slack)");
+    Check(Rules.AdminRepair(true, false, true, v61, t0, v6, now) == null && Rules.AdminRepair(true, false, true, v6, now.AddDays(1), v6, now) == null, "repair: never for a newer service");
+    Check(Rules.AdminRepair(true, false, false, v6, now, v6, now) == "The service doesn't answer" && Rules.AdminRepair(true, false, true, v6, now, v6, now) == null, "repair: not answering; all well");
     s.Newer = new NewerRelease { Ver = "6.1" }; h = Rules.Health("PC-A", c, s, true, true, now);
     Check(R(h, "Updates").Color == "warn" && R(h, "Updates").Fix == "update", "health: update available: install fix");
     s.Newer = null; s.PeerCx = new(); Check(R(Rules.Health("PC-A", c, s, true, true, now), "Updates").Text.Contains("DeskGlide 5"), "health: the other PC still on 5.x");

@@ -15,7 +15,7 @@ static class Program {
     AppOptions o;
     try { o = AppOptions.Parse(args); } catch (Exception e) { Show(new List<string> { e.Message }, true); return 2; }
     if (o.Wait > 0) try { using var p = Process.GetProcessById(o.Wait); p.WaitForExit(30000); } catch { }   // the copy that installed this update quits first
-    if (o.ServiceSetup || o.ServiceRemove) return AdminClient.Run(o);
+    if (o.ServiceSetup || o.ServiceRemove || o.ServiceRepair) return AdminClient.Run(o);
     if (o.Install || o.Uninstall) {
       try { Show(Install.Run(o), false); return 0; } catch (Exception e) { Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
     }

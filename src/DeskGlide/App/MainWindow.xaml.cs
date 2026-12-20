@@ -254,7 +254,7 @@ public partial class MainWindow : Window {
     ShowIf(WizAdmin, C.KmHost != "" && !Ps.Eq(C.KmHost, me) && !svcOn);
 
     // health
-    var hs = Rules.Health(me, C, S, paired, online, DateTime.UtcNow, core.AdminInstalled, busy);
+    var hs = Rules.Health(me, C, S, paired, online, DateTime.UtcNow, core.AdminInstalled, busy, core.AdminRepair);
     while (healthRows.Count < hs.Count) AddHealthRow();
     for (int i = 0; i < healthRows.Count; i++) {
       var r = healthRows[i]; bool has = i < hs.Count; ShowIf(r.G, has); if (!has) continue;
@@ -358,6 +358,7 @@ public partial class MainWindow : Window {
       case "monitor": core.SetMonitor(true); break;
       case "cable": core.OpenCablePage(); break;
       case "update": core.StartUpdate(); break;
+      case "admin": core.RepairAdmin(); break;
     }
   }
 

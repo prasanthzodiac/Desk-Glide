@@ -131,6 +131,7 @@ public partial class AppCore {
       if (C.PeerAddress != "" && S.FixedIp == null) ResolvePeer();
     }
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
+    if (S.N % 30 == 0) AdminRepair = AdminClient.RepairReason(SvcPipe.Last != null);   // every 3 s, not at the first tick: the pipe is asked first
     PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
@@ -223,7 +224,7 @@ public partial class AppCore {
 // Command line options (DeskGlide.ps1's parameters). Any of -Name, --name or --na-me works: dashes and case are ignored.
 public class AppOptions {
   public bool Console, ShowWindow, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
-  public bool Install, Uninstall, ServiceSetup, ServiceRemove;      // modes; ServiceSetup/ServiceRemove run elevated, started by the app
+  public bool Install, Uninstall, ServiceSetup, ServiceRemove, ServiceRepair;   // modes; the Service ones run elevated, started by the app
   public string SetupKey, SetupPeer, SetupPeerName;                 // --service-setup: the pairing key, the other PC's address and name
   public string PairCode;                                           // pair at startup without the window
   public int Port = 6991, PeerPort, AudioPort = 6990;               // control/discovery UDP port to listen on / to send to

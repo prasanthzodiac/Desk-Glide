@@ -146,6 +146,10 @@ public partial class AppCore {
 
   // ---------- admin control: one Windows prompt, the rest in that admin window ----------
   public bool AdminInstalled { get { return SvcPipe.Installed; } }
+  public string AdminRepair { get; private set; }   // why admin control needs repairing (Rules.AdminRepair), or null
+  public void RepairAdmin() {   // one Windows prompt; the admin window closes by itself when it worked
+    if (!AdminClient.RunElevated("--service-repair", false)) Say("Admin control: Windows' permission wasn't given.");
+  }
   public bool AdminBusy {   // its elevated setup is open and hasn't finished yet
     get {
       bool busy = S.AdminUntil != null && DateTime.UtcNow < S.AdminUntil.Value && S.AdminWant != Rules.SvcOn(S.Svc);

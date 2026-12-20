@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace DeskGlide;
 
-// Admin control, set up from the app: DeskGlide.exe --service-setup / --service-remove, run elevated in their own console
+// Admin control, set up from the app: DeskGlide.exe --service-setup / --service-remove / --service-repair, run elevated in their own console
 // window after one Windows prompt. The setup copies this same DeskGlide.exe into C:\Program Files\DeskGlide (only
 // administrators can change it) and registers it as the service (--service); the service never runs anything from a folder
 // a user can change, its helper included (DeskGlide.exe --helper from the same folder). Like any installer, it trusts
@@ -31,9 +31,24 @@ public static class AdminClient {
       if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
         throw new InvalidOperationException("Admin control is set up from the DeskGlide window, which asks Windows for permission first.");
       if (o.ServiceRemove) Remove();
+      else if (o.ServiceRepair) { InstallService(); Say("Admin control is repaired. Its pairing is kept.", ConsoleColor.Green); }   // the key stays in ProgramData
       else { InstallService(); Pair(o); Console.WriteLine(); Say("Admin control is on.", ConsoleColor.Green); }
     } catch (Exception e) { Say("Admin control: " + e.Message, ConsoleColor.Red); rc = 1; }
-    Ask("Press Enter to close"); return rc;
+    if (o.ServiceRepair && rc == 0) Thread.Sleep(2500);   // one click: nothing to answer, so it closes by itself
+    else Ask("Press Enter to close");
+    return rc;
+  }
+
+  // Why admin control needs repairing (Rules.AdminRepair), or null. Every few seconds from the app: the installed exe's
+  // version is read again only when its file time changes.
+  static DateTime svcAt = DateTime.MaxValue; static Version svcVer;
+  static readonly Version AppVer = FileVer(Environment.ProcessPath); static readonly DateTime AppWrite = File.GetLastWriteTimeUtc(Environment.ProcessPath);
+  static Version FileVer(string exe) { try { var v = FileVersionInfo.GetVersionInfo(exe); return new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart, v.FilePrivatePart); } catch { return null; } }
+  public static string RepairReason(bool answers) {
+    string exe = SvcPipe.Exe; bool has = File.Exists(exe);
+    DateTime w = has ? File.GetLastWriteTimeUtc(exe) : DateTime.MinValue;
+    if (w != svcAt) { svcAt = w; svcVer = has ? FileVer(exe) : null; }
+    return Rules.AdminRepair(Installed, !has && File.Exists(Path.Combine(SvcDir, "DeskGlideService.exe")), answers, svcVer, w, AppVer, AppWrite);
   }
   static void Say(string text, ConsoleColor c) { var was = Console.ForegroundColor; Console.ForegroundColor = c; Console.WriteLine(text); Console.ForegroundColor = was; }
   static string Ask(string prompt) { Console.Write(prompt + ": "); return Console.ReadLine() ?? ""; }   // as Read-Host
