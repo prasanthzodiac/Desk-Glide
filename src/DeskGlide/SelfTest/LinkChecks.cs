@@ -11,6 +11,9 @@ public static partial class SelfTest {
   static string latMove = "", latKey = "", hot = ""; static double rtt, lossMs, backMs, recMs; static int jumps;   // the summary lines
 
   static void LinkChecks() {
+    string se = null;   // send errors: the first one, then "works again" once, not one every few seconds while the network is down
+    Check(Link.SendNote(ref se, null) == null && Link.SendNote(ref se, "unreachable") == "can't send: unreachable" && Link.SendNote(ref se, "unreachable") == null
+      && Link.SendNote(ref se, "other") == null && Link.SendNote(ref se, null) == "sending works again" && Link.SendNote(ref se, null) == null, "send errors logged once, then once when sending works");
     // packets: the header (version included) is authenticated; tampering, another key or a cut packet is refused
     byte[] lk = Dg.SessionKey(Pk, "link", Seq(1, 16)), nonce = Seq(1, 8), body = { 72, 1, 2, 3 };
     byte[] p = LinkProto.Seal(lk, 1, nonce, body, 4, LinkProto.Version);

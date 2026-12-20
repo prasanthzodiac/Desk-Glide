@@ -331,8 +331,19 @@ public class Link {
     SendOn(sock, p, a);
     if (a2 != null && s2 != null) SendOn(s2, p, a2);   // the second path: the other PC drops what it already has, by sequence
   }
+  string sendErr, sendErr2;   // the error on each path while sending fails there (null = it works)
   void SendOn(Socket s, byte[] p, IPAddress a) {
-    try { s.SendTo(p, new IPEndPoint(a, peerPort)); } catch (Exception e) { if (running && Ms - errAt > 5000) { errAt = Ms; Note("can't send: " + e.Message); } }
+    string fail = null;
+    try { s.SendTo(p, new IPEndPoint(a, peerPort)); } catch (Exception e) { fail = e.Message; }
+    if (!running) return;
+    string n = s == sock ? SendNote(ref sendErr, fail) : SendNote(ref sendErr2, fail);
+    if (n != null) Note(n);
+  }
+  // What to log about one path: its first failure and the first send that works after it, not every few seconds while
+  // the network isn't up yet after boot. fail: this send's error, null = it went out.
+  internal static string SendNote(ref string err, string fail) {
+    if ((err == null) == (fail == null)) return null;
+    err = fail; return fail != null ? "can't send: " + fail : "sending works again";
   }
   void Delay(byte[] p, Socket s, IPAddress a) {   // self-test: a jittery network that keeps the order, like one Wi-Fi link
     lock (delayq) {
