@@ -11,6 +11,12 @@ public static class Install {
   public static string[] AppLnks { get { return new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.Desktop }.Select(f => Path.Combine(Environment.GetFolderPath(f), "DeskGlide.lnk")).ToArray(); } }
   static readonly string[] Extras = { "README.md", "LICENSE" };   // copied with the exe when they're next to it
 
+  // Installed from the Microsoft Store as an MSIX package (build/msix): the Store updates it, and its startup task replaces
+  // the Startup shortcut. APPMODEL_ERROR_NO_PACKAGE (15700) = a plain exe.
+  public static readonly bool Packaged = GetCurrentPackageFullName(ref pkgLen, null) != 15700;
+  static uint pkgLen;
+  [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref uint length, System.Text.StringBuilder name);
+
   public static bool SamePath(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
   public static void Unblock(string path) { try { File.Delete(path + ":Zone.Identifier"); } catch { } }   // downloaded from the internet: without this Windows asks before every start
 

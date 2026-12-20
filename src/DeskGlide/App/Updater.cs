@@ -10,7 +10,7 @@ public partial class AppCore {
   static readonly string[] UpdateFiles = { "DeskGlide.exe", "README.md", "LICENSE" };   // what an update replaces in the app folder
 
   void PollUpdate() {
-    if (UpdateRepo == "") return;
+    if (UpdateRepo == "" || Install.Packaged) return;   // from the Store: the Store updates it
     var u = S.Upd;
     if (u == null) {   // a minute after start, then daily
       if ((DateTime.UtcNow - S.StartedAt).TotalSeconds < 60 || Ps.NowMs - C.UpdateAt < 86400000) return;

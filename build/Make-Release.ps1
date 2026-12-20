@@ -1,6 +1,7 @@
-# Builds release\DeskGlide-<version>.zip and release\SHA256SUMS.txt for DeskGlide 6: DeskGlide.exe (self-contained
-# .NET 11, one file), Install.cmd, Uninstall.cmd, README.md, LICENSE, and DeskGlide.ps1, which lets DeskGlide 5's
-# auto-update hand over to DeskGlide.exe. Upload both to a GitHub release tagged v<version>.
+# Builds, in release\: DeskGlide-<version>.zip (DeskGlide.exe, self-contained .NET 11 in one file, Install.cmd,
+# Uninstall.cmd, README.md, LICENSE, and DeskGlide.ps1, which lets DeskGlide 5's auto-update hand over to DeskGlide.exe),
+# and for the Microsoft Store DeskGlide-<version>.exe (the same exe under a versioned name, for an EXE listing) and
+# DeskGlide-<version>.msix; then SHA256SUMS.txt. Upload them to a GitHub release tagged v<version>. docs/store.md.
 param([string]$OutDir = (Join-Path (Split-Path $PSScriptRoot) 'release'))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot; $proj = Join-Path $root 'src\DeskGlide\DeskGlide.csproj'
@@ -12,8 +13,9 @@ if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 # Code signing, only when a certificate is configured: DESKGLIDE_SIGN_SHA1 = the thumbprint of a code-signing certificate in
 # the Windows certificate store (yours, or one on a smartcard). DESKGLIDE_SIGN_TIMESTAMP overrides the timestamp server.
 # Not set: the exe stays unsigned, as before. docs/signing.md: free signing for open source.
+function Sdk($exe) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\$exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 }
 if ($env:DESKGLIDE_SIGN_SHA1) {
-  $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+  $signtool = Sdk 'signtool.exe'
   if (-not $signtool) { throw 'DESKGLIDE_SIGN_SHA1 is set, but signtool.exe was not found: install the Windows SDK' }
   $ts = if ($env:DESKGLIDE_SIGN_TIMESTAMP) { $env:DESKGLIDE_SIGN_TIMESTAMP } else { 'http://timestamp.digicert.com' }
   & $signtool.FullName sign /sha1 $env:DESKGLIDE_SIGN_SHA1 /fd sha256 /tr $ts /td sha256 /d DeskGlide "$pub\DeskGlide.exe"
@@ -26,7 +28,34 @@ if (Test-Path $zip) { Remove-Item $zip }
 $files = "$pub\DeskGlide.exe", "$PSScriptRoot\Install.cmd", "$PSScriptRoot\Uninstall.cmd", "$PSScriptRoot\DeskGlide.ps1", "$root\README.md", "$root\LICENSE"
 $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
 try { foreach ($f in $files) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $f, "$name/$(Split-Path $f -Leaf)") } } finally { $z.Dispose() }
-$sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-Set-Content (Join-Path $OutDir 'SHA256SUMS.txt') "$sha  $name.zip" -Encoding ASCII
-"Built $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
-"SHA256 $sha"
+$out = @($zip)
+
+# Microsoft Store, EXE listing: the Store downloads this versioned file and runs it with --install --silent. It must be signed.
+$exe = Join-Path $OutDir "$name.exe"; Copy-Item "$pub\DeskGlide.exe" $exe -Force; $out += $exe
+
+# Microsoft Store, MSIX listing: build\msix\AppxManifest.xml with the identity Partner Center shows under Product identity
+# (DESKGLIDE_MSIX_NAME, DESKGLIDE_MSIX_PUBLISHER = its "CN=...", DESKGLIDE_MSIX_PUBLISHER_NAME); test values without them.
+# Left unsigned: the Store signs it. Needs makeappx.exe from the Windows SDK.
+$makeappx = Sdk 'makeappx.exe'
+if (-not $makeappx) { "makeappx.exe not found (Windows SDK): no MSIX" } else {
+  $stage = Join-Path $OutDir "msix-$ver"; if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+  New-Item -ItemType Directory "$stage\Assets" | Out-Null
+  Copy-Item "$pub\DeskGlide.exe", "$root\README.md", "$root\LICENSE" $stage
+  $p = Start-Process "$pub\DeskGlide.exe" -ArgumentList '--logo', "`"$stage\Assets`"" -Wait -PassThru
+  if ($p.ExitCode) { throw 'drawing the MSIX logos failed' }
+  $v = [version]$ver; $v4 = "$($v.Major).$($v.Minor).$([math]::Max($v.Build, 0)).0"   # the Store wants the 4th part 0
+  $m = (Get-Content -Raw "$PSScriptRoot\msix\AppxManifest.xml").Replace('$VERSION$', $v4)
+  $m = $m.Replace('$NAME$', $(if ($env:DESKGLIDE_MSIX_NAME) { $env:DESKGLIDE_MSIX_NAME } else { 'DeskGlide' }))
+  $m = $m.Replace('$PUBLISHER$', $(if ($env:DESKGLIDE_MSIX_PUBLISHER) { $env:DESKGLIDE_MSIX_PUBLISHER } else { 'CN=DeskGlide' }))
+  $m = $m.Replace('$PUBLISHERNAME$', $(if ($env:DESKGLIDE_MSIX_PUBLISHER_NAME) { $env:DESKGLIDE_MSIX_PUBLISHER_NAME } else { 'DeskGlide' }))
+  [IO.File]::WriteAllText("$stage\AppxManifest.xml", $m)
+  $msix = Join-Path $OutDir "$name.msix"
+  & $makeappx.FullName pack /d $stage /p $msix /o | Out-Null
+  if ($LASTEXITCODE) { & $makeappx.FullName pack /d $stage /p $msix /o; throw 'makeappx failed' }
+  $out += $msix
+}
+
+$sums = foreach ($f in $out) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
+Set-Content (Join-Path $OutDir 'SHA256SUMS.txt') $sums -Encoding ASCII
+foreach ($f in $out) { "Built $f ($([math]::Round((Get-Item $f).Length / 1MB, 1)) MB)" }
+$sums

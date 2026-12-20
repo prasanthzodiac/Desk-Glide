@@ -205,8 +205,9 @@ public partial class AppCore {
   public void SetMonitorSwitches(string id, bool on) {   // a monitor's "Switch with the mouse" box
     C.MonOff.RemoveAll(x => Ps.Eq(x, id)); if (!on) C.MonOff.Add(id); C.MonOff.RemoveAll(string.IsNullOrEmpty); Changed();
   }
-  public bool StartupOn { get { return File.Exists(Install.StartupLnk); } }
-  public void SetStartup(bool on) { if (StartupOn != on) Install.SetStartup(on, Environment.ProcessPath); }
+  // From the Store (MSIX): its startup task is on until turned off in Windows' Settings, which the switch opens
+  public bool StartupOn { get { return Install.Packaged || File.Exists(Install.StartupLnk); } }
+  public void SetStartup(bool on) { if (Install.Packaged) Open("ms-settings:startupapps"); else if (StartupOn != on) Install.SetStartup(on, Environment.ProcessPath); }
 
   // ---------- opening things ----------
   static void Open(string what, string args = null) { Process.Start(new ProcessStartInfo(what, args ?? "") { UseShellExecute = true })?.Dispose(); }
@@ -233,6 +234,7 @@ public class AppOptions {
   public string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskGlide");   // the installed app
   public string Name = Environment.MachineName;
   public string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\DeskGlide");   // where files from the other PC are saved
+  public string Logo;                                                // build: the MSIX package's logos into this folder, then quit
   public string Theme, Shot;                                        // for the window: 'light' or 'dark'; a screenshot to this .png, then quit
   public int Wait;                                                  // a process to wait for first (the copy that just installed an update)
 
