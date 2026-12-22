@@ -89,7 +89,7 @@ public partial class AppCore {
     RefreshMonitors(); S.MonAt = DateTime.UtcNow;
     Say("Monitors: " + string.Join(", ", S.Mons.ConvertAll(m => m.Name + " (" + m.Id + ")")));
     DetectRole();
-    if (!S.Server) Say("This PC is a Synergy client (no \"switch from\" lines in its log).");
+    if (!S.Server && !C.Link) Say("No mouse switches in the sharing app's log: the other PC has the keyboard and mouse.");
     ReadLayout();
     if (S.Key == null) Say("Not paired yet: open the DeskGlide window to pair.");
   }

@@ -31,10 +31,10 @@ public static partial class Rules {
     const string K = "Keyboard & mouse";
     string ls = LinkStatus(me, cfg, paired, online, s.PeerVer, l, s.Synergy, s.Svc);
     bool svcOn = SvcOn(s.Svc), kmHere = Eq(cfg.KmHost, me);
-    if (!cfg.Link) Row(K, "off", "Off: Synergy shares them", ls);
+    if (!cfg.Link) Row(K, "off", "Off: another app shares them", ls);
     else if (!paired) Row(K, "off", "Pair first", ls);
     else if (!Has(cfg.KmHost)) Row(K, "warn", "Choose the PC they're plugged into", ls);
-    else if (s.Synergy) Row(K, "bad", "Synergy is running here: quit it", ls);
+    else if (s.Synergy) Row(K, "bad", "Another sharing app is running: quit it", ls);
     else if (svcOn) Row(K, kmHere ? "bad" : s.Svc["up"] == "1" ? "good" : "warn", kmHere ? "Admin control holds them: turn it off" : s.Svc["up"] == "1" ? "Connected (admin control)" : "Waiting for " + peer, ls);
     else if (online && s.PeerVer < 5) Row(K, "bad", "Update DeskGlide on " + peer, ls);
     else if (l != null && (Has(l.VersionMsg) || Has(l.InjectError))) Row(K, "bad", "Not working: see the Keyboard & mouse page", ls);

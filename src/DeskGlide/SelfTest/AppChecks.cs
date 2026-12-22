@@ -61,7 +61,7 @@ public static partial class SelfTest {
     Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false), "^Connected. Move the mouse"), "link status: ready here");
     eng.Active = true; Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false), @"are on PC-B.*Ctrl\+Alt\+Pause"), "link status: on the other PC");
     eng.Active = false; eng.Controlled = true; eng.Uipi = true; Check(M(Rules.LinkStatus("PC-B", L5, true, true, 5, eng, false), "admin window"), "link status: admin window in front");
-    Check(M(Rules.LinkStatus("PC-A", L5, true, true, 4, eng, false), "Update DeskGlide on PC-B") && M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, true), "Synergy is running"), "link status: old peer, Synergy running");
+    Check(M(Rules.LinkStatus("PC-A", L5, true, true, 4, eng, false), "Update DeskGlide on PC-B") && M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, true), "sharing app is running"), "link status: old peer, Synergy running");
     eng.Up = false; Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false), "Waiting for PC-B"), "link status: waiting");
     eng.VersionMsg = "DeskGlide on PC-B is older."; Check(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false) == "DeskGlide on PC-B is older.", "link status: version mismatch");
     L5.KmHost = ""; Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false), "Choose the PC"), "link status: no keyboard PC");

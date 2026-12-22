@@ -327,10 +327,10 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // DeskGlide Link's state in plain words. l: the engine (or null), synergy: Synergy runs on this PC.
   public static string LinkStatus(string me, Config cfg, bool paired, bool online, int peerVer, Link l, bool synergy, SvcStatus svc = null) {
     string peer = Has(cfg.Peer) ? cfg.Peer : "the other PC";
-    if (!cfg.Link) return "Off. Synergy shares the keyboard and mouse, and DeskGlide follows its log.";
+    if (!cfg.Link) return "Off. Another app shares the keyboard and mouse, and DeskGlide follows its log.";
     if (!paired) return "Pair with your other PC first.";
     if (!Has(cfg.KmHost)) return "Choose the PC your keyboard and mouse are plugged into.";
-    if (synergy) return "Synergy is running on this PC. Quit it (and its service), so only DeskGlide moves the mouse.";
+    if (synergy) return "Another keyboard and mouse sharing app is running on this PC. Quit it (and its service), so only DeskGlide moves the mouse.";
     if (SvcOn(svc)) {   // admin control: the service receives here, not this app
       if (Eq(cfg.KmHost, me)) return "Admin control is on, so DeskGlide's service holds this PC's keyboard and mouse port. Turn admin control off to share this PC's keyboard and mouse.";
       if (svc["up"] != "1") return "Admin control: on (service). Waiting for " + peer + "...";

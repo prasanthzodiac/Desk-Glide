@@ -115,7 +115,7 @@ public partial class MainWindow : Window {
     Click(PairCancel, core.Unpair);
     Commit(LogPath, core.SetLog);
     Click(BrowseLog, () => {
-      var d = new OpenFileDialog { Title = "Choose the Synergy log file", Filter = "Log files|*.log;*.txt|All files|*.*" };
+      var d = new OpenFileDialog { Title = "Choose the sharing app's log file", Filter = "Log files|*.log;*.txt|All files|*.*" };
       string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"synergy-dragon\logs");
       if (Directory.Exists(dir)) d.InitialDirectory = dir;
       if (d.ShowDialog(this) == true) core.SetLog(d.FileName);
@@ -223,7 +223,7 @@ public partial class MainWindow : Window {
     string edge = (S.Active == "peer" ? dir switch { "left" => "right", "right" => "left", "up" => "down", _ => "up" } : dir) switch { "left" => "left", "right" => "right", "up" => "top", _ => "bottom" };   // the way back is the opposite edge
     Sub.Text = S.Key == null ? "Pair with your other PC to get started." : pairing ? "Waiting for the other PC..." : C.Paused ? "The monitor and sound stay as they are. Turn it off in Settings."
       : !online ? "Make sure it is on, running DeskGlide, and on the same network (or set its address in Settings)."
-      : !known ? (C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for Synergy to report where the mouse is.")
+      : !known ? (C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for your sharing app to report where the mouse is.")
       : lay == null ? "Drag " + peer + "'s screen to the side of this PC where it sits, or pick a side below."
       : "Move it off the " + edge + " edge of the screen to " + (S.Active == "me" ? "reach " : "come back to ") + (S.Active == "me" ? peer : me) + ".";
     Dot.Fill = B(C.Paused || S.Key == null ? "Fg2" : online ? "Good" : "Warn");
@@ -247,7 +247,7 @@ public partial class MainWindow : Window {
     LayLabel.Text = "Where is " + peer + "?";
     LayLeft.IsChecked = dir == "left"; LayRight.IsChecked = dir == "right"; LayUp.IsChecked = dir == "up"; LayDown.IsChecked = dir == "down";
     bool differs = !C.Link && L.Own != null && L.Syn != null && !Ps.Eq(L.Syn.Dir, L.Own.Dir);
-    LayoutMsg.Text = differs ? "Synergy's layout differs. Turn on keyboard and mouse sharing to use this one." : ""; ShowIf(LayoutMsg, differs);
+    LayoutMsg.Text = differs ? "Your sharing app's layout differs. Turn on keyboard and mouse sharing to use this one." : ""; ShowIf(LayoutMsg, differs);
 
     // monitor
     MonToggle.IsChecked = C.Monitor;
@@ -357,8 +357,9 @@ public partial class MainWindow : Window {
     HkMsg.Text = S.HkErr != "" ? S.HkErr : "The mouse stays where it is, for both."; HkMsg.Foreground = B(S.HkErr != "" ? "Bad" : "Fg2");
     Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe);
     Put(FileLimit, C.FileLimitMB.ToString()); Put(PanicKey, C.PanicKey);
-    RoleText.Text = C.Link ? "Not used: DeskGlide shares the keyboard and mouse itself." : S.Server ? "This PC is the Synergy server. Log: " + S.Log
-      : C.SynergyLog != "" && !File.Exists(C.SynergyLog) ? "This file doesn't exist." : "This PC is a Synergy client." + (C.SynergyLog == "" ? " Empty means Synergy 3's log." : "");
+    ShowIf(LogRow, !C.Link);   // only needed while another app shares the keyboard and mouse
+    RoleText.Text = S.Server ? "This PC has its keyboard and mouse. Log: " + S.Log
+      : C.SynergyLog != "" && !File.Exists(C.SynergyLog) ? "This file doesn't exist." : "The other PC has its keyboard and mouse." + (C.SynergyLog == "" ? " Empty means the usual place." : "");
     AddrHint.Text = S.AddrErr != "" ? S.AddrErr : C.PeerAddress != "" && S.FixedIp == null ? "Can't find " + C.PeerAddress + " yet." : "Only for PCs on different networks. Filled in once connected.";
     AddrHint.Foreground = B(S.AddrErr != "" ? "Bad" : "Fg2");
 
@@ -373,7 +374,7 @@ public partial class MainWindow : Window {
       W3Msg.Text = mi != 0 && pi != 0 ? "Both inputs learned. The monitor now follows your mouse." : mi == 0 ? "Move the mouse to this PC and wait a few seconds."
         : "Now move the mouse to " + peer + ". If the screen doesn't follow, press the monitor's input button.";
       string hp = C.Hp != "" ? "Headphones: on " + (Ps.Eq(C.Hp, me) ? "this PC" : C.Hp) + "." : "Headphones: not set. Choose them on the Sound page any time.";
-      string km = C.KmHost != "" ? "Keyboard and mouse: plugged into " + (Ps.Eq(C.KmHost, me) ? "this PC" : C.KmHost) + ", shared " + (C.Link ? "by DeskGlide" : "by Synergy") + "."
+      string km = C.KmHost != "" ? "Keyboard and mouse: plugged into " + (Ps.Eq(C.KmHost, me) ? "this PC" : C.KmHost) + ", shared " + (C.Link ? "by DeskGlide" : "by another app") + "."
         : "Keyboard and mouse: not set. Choose on the Keyboard & mouse page.";
       Summary.Text = (paired ? "Paired with " + peer + "." : "Not paired yet. Pair on the Pairing page.") + "\n" + km
         + "\nMonitor: this PC on " + Rules.InputName(mi) + ", " + peer + " on " + Rules.InputName(pi) + ".\n" + hp;

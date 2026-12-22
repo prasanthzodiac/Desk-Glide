@@ -13,7 +13,7 @@ public partial class AppCore {
     string text = Rules.ReadLines(log, 0, out long pos);
     if (!text.Contains("switch from \"")) return;
     S.Server = true; S.Log = log; S.Pos = pos;
-    Say("This PC is the Synergy server (log: " + log + ").");
+    Say("This PC has the sharing app's keyboard and mouse (log: " + log + ").");
     if (C.KmHost == "") { C.KmHost = Name; SaveConfig(); }   // the default for "keyboard and mouse are plugged into"
     string t = Rules.GetTarget(text);
     if (t == null || Ps.Eq(t, S.Screen)) SetActive("me", S.Screen); else SetActive("peer", t);

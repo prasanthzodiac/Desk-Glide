@@ -239,7 +239,7 @@
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><CheckBox x:Name="LinkToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Share keyboard and mouse with the other PC"><StackPanel>
               <TextBlock Text="Share them with the other PC"/>
-              <TextBlock Style="{StaticResource Sub}" Text="Move the mouse off the screen edge and keep typing there. Encrypted, DeskGlide's own (no Synergy)."/></StackPanel></CheckBox></Border>
+              <TextBlock Style="{StaticResource Sub}" Text="Move the mouse off the screen edge and keep typing there. Encrypted."/></StackPanel></CheckBox></Border>
             <Border Style="{StaticResource Row}"><DockPanel>
               <Border x:Name="KmHostMain" DockPanel.Dock="Right" Width="320"><Border x:Name="KmPanel" Style="{StaticResource InsetBox}"><UniformGrid Rows="1">
                 <RadioButton x:Name="KmMe" GroupName="km" Style="{StaticResource Seg}"/>
@@ -402,8 +402,8 @@
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Other PC's address (optional)"/><TextBlock x:Name="AddrHint" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="Script" DockPanel.Dock="Right" Width="320" VerticalAlignment="Center" AutomationProperties.Name="Script to run when the screen switches, optional"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Run my script on every switch (optional)"/><TextBlock Style="{StaticResource Sub}" Text="A program or .cmd file. It gets the name of the PC that now has the mouse."/></StackPanel></DockPanel></Border>
-            <Border Style="{StaticResource Row}"><DockPanel><DockPanel DockPanel.Dock="Right" Width="320" VerticalAlignment="Center"><Button x:Name="BrowseLog" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0"/><TextBox x:Name="LogPath" AutomationProperties.Name="Synergy log"/></DockPanel>
-              <StackPanel Margin="0,0,24,0"><TextBlock Text="Synergy log"/><TextBlock x:Name="RoleText" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
+            <Border x:Name="LogRow" Style="{StaticResource Row}"><DockPanel><DockPanel DockPanel.Dock="Right" Width="320" VerticalAlignment="Center"><Button x:Name="BrowseLog" DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0"/><TextBox x:Name="LogPath" AutomationProperties.Name="Sharing app's log"/></DockPanel>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Sharing app's log"/><TextBlock x:Name="RoleText" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
           </StackPanel></Border>
         </StackPanel>
 
@@ -452,7 +452,7 @@
           <TextBlock Style="{StaticResource Big}" Text="Which PC has your keyboard and mouse?"/>
           <TextBlock Style="{StaticResource Body}" Text="The PC they are plugged into. DeskGlide shares them with the other one: move the mouse off the edge of the screen and keep typing there. Both PCs share this choice."/>
           <Border x:Name="KmHostWiz" Margin="0,18,0,0"/>
-          <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,0" Text="Using Synergy today? Quit it on both PCs once the Keyboard &amp; mouse page says Connected."/>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,0" Text="Using another keyboard and mouse sharing app today? Quit it on both PCs once the Keyboard &amp; mouse page says Connected."/>
           <Border x:Name="WizAdmin" Style="{StaticResource InsetBox}" Padding="16,12" Margin="0,18,0,0"><StackPanel>
             <TextBlock FontWeight="SemiBold" Text="Optional, on this PC: admin windows and the lock screen"/>
             <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Windows keeps normal apps out of admin windows, UAC prompts, the lock screen and Ctrl+Alt+Del. A small DeskGlide service lets the other PC's keyboard and mouse work there too. Windows asks for permission once, then you compare a number on both PCs."/>
