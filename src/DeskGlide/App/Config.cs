@@ -17,7 +17,7 @@ public class Config {
   public bool Paused;
   public long SyncAt;
   public string SynergyLog = "", ScreenName = "", OnSwitch = "";
-  public Dictionary<string, string> Layout;   // { "<PC name>": "<side of the other PC it is on>" }, the same on both PCs; null = none
+  public Dictionary<string, string> Layout;   // { "<PC name>": "<side of the other PC it is on>", "*at": "<how far along it>" }, the same on both PCs; null = none
   public string KmHost = "";
   public Dictionary<string, int> Inputs = Ps.Map();   // this PC's input on each monitor
   public List<string> MonOff = new();                 // monitors that don't follow the mouse

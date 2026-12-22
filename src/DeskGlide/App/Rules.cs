@@ -51,11 +51,20 @@ public static partial class Rules {   // Health.cs: the window's Health list
     return null;
   }
   // DeskGlide's own layout, stored as { "<PC name>": "<side of the other PC it is on>" } and the same on both PCs.
+  // "*at" (6.0.0; older versions skip it): how far along that side, for the picture on Home. The whole edge crosses either way.
   public static Lay LayoutStored(Dictionary<string, string> layout, string me, string peer) {
     if (layout == null || !Has(peer)) return null;
-    if (layout.TryGetValue(peer, out var d) && Opp.ContainsKey(d ?? "")) return new Lay { Other = peer, Dir = d };
-    if (layout.TryGetValue(me ?? "", out d) && Opp.TryGetValue(d ?? "", out var o)) return new Lay { Other = peer, Dir = o };
+    double at = double.TryParse(layout.GetValueOrDefault("*at"), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Along(v) : 0;
+    if (layout.TryGetValue(peer, out var d) && Opp.ContainsKey(d ?? "")) return new Lay { Other = peer, Dir = d, At = at };
+    if (layout.TryGetValue(me ?? "", out d) && Opp.TryGetValue(d ?? "", out var o)) return new Lay { Other = peer, Dir = o, At = -at };
     return null;
+  }
+  // A position along a side: the screens keep touching, and nearly level is level.
+  static double Along(double v) { return double.IsNaN(v) || Math.Abs(v) < 0.08 ? 0 : Math.Round(Math.Clamp(v, -0.75, 0.75), 2); }
+  // Where the other PC's screen lands when it is let go dx, dy from the middle of this one; both screens are w by h.
+  public static Lay Drop(double dx, double dy, double w, double h) {
+    dx /= w; dy /= h;
+    return Math.Abs(dx) >= Math.Abs(dy) ? new Lay { Dir = dx < 0 ? "left" : "right", At = Along(dy) } : new Lay { Dir = dy < 0 ? "up" : "down", At = Along(dx) };
   }
   // The edges between the keyboard PC (server) and the other one, from DeskGlide's layout, in Synergy's 'links' format.
   public static string EdgeLinks(string server, string client, string dir) {

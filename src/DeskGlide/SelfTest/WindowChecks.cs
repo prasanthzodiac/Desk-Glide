@@ -32,16 +32,29 @@ public static partial class SelfTest {
         core.Demo("me");
         var w = new MainWindow(core, false, true); w.ShowWindow();
         T Get<T>(string n) where T : class { return (T)w.FindName(n); }
+        void Still() {   // the glide is only for the eye
+          foreach (FrameworkElement e in Get<Canvas>("Desk").Children) { e.BeginAnimation(Canvas.LeftProperty, null); e.BeginAnimation(Canvas.TopProperty, null); }
+        }
+        void Drag(double dx, double dy, string dir, double at) {   // the other PC's screen let go dx, dy from this one's
+          Border me = Get<Border>("BoxMe"), peer = Get<Border>("BoxPeer"); Still();
+          w.DragPeer(Canvas.GetLeft(me) + dx, Canvas.GetTop(me) + dy); w.DropPeer(); w.Refresh(); Still();
+          var l = core.CurrentLayout().Show; double x = Canvas.GetLeft(peer) - Canvas.GetLeft(me), y = Canvas.GetTop(peer) - Canvas.GetTop(me);
+          if (l.Dir != dir || l.At != at) bad.Add("dragged " + dir + " landed " + l.Dir + " " + l.At);
+          if (dir == "left" ? x > -me.Width : dir == "right" ? x < me.Width : dir == "up" ? y > -me.Height : y < me.Height) bad.Add("not drawn " + dir);
+          var desk = new Rect(Get<Canvas>("Desk").RenderSize); if (!desk.Contains(new Rect(Canvas.GetLeft(peer), Canvas.GetTop(peer), peer.Width, peer.Height)) || !desk.Contains(new Rect(Canvas.GetLeft(me), Canvas.GetTop(me), me.Width, me.Height))) bad.Add(dir + ": off the desk");
+          if (Get<FrameworkElement>("Landing").IsVisible) bad.Add("the landing bar stays");
+        }
         void Mouse(string on, string off) {
           w.UpdateLayout(); w.Refresh(); w.UpdateLayout();
           Border lit = Get<Border>(on), other = Get<Border>(off); var p = Get<System.Windows.Shapes.Path>("Pointer");
           if (!Equals(lit.Background, w.Resources["Mouse"]) || !Equals(other.Background, w.Resources["Card"])) bad.Add(on + " isn't the one lit");
-          var t = (TranslateTransform)p.RenderTransform; t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null);   // the glide is only for the eye
-          var grid = Get<Grid>("LayoutGrid"); var box = new Rect(lit.TranslatePoint(new Point(), grid), lit.RenderSize);
+          Still();
+          var box = new Rect(Canvas.GetLeft(lit), Canvas.GetTop(lit), lit.Width, lit.Height);
           if (p.Visibility != Visibility.Visible) bad.Add("no pointer on " + on);
-          if (on == "BoxMe" && !box.Contains(new Point(t.X, t.Y))) bad.Add("the pointer isn't on " + on);
+          if (!box.Contains(new Point(Canvas.GetLeft(p), Canvas.GetTop(p)))) bad.Add("the pointer isn't on " + on);
         }
         Mouse("BoxMe", "BoxPeer"); core.S.Active = "peer"; Mouse("BoxPeer", "BoxMe");
+        Drag(700, 0, "right", 0); Drag(-900, 80, "left", 0.52); Drag(600, 400, "down", 0.75); Drag(-219, -300, "up", -0.75); Drag(2, -154, "up", 0);
         string[] pages = { "Home", "Keys", "Mon", "Sound", "Files", "Pair", "Set", "Help" };
         foreach (string n in pages) {
           Get<RadioButton>("N" + n).IsChecked = true;
@@ -56,6 +69,6 @@ public static partial class SelfTest {
     if (!th.Join(20000)) fail = "it didn't finish";
     try { Directory.Delete(dir, true); } catch { }
     Check(fail == null, "window: opens" + (fail != null ? ": " + fail : ""));
-    Check(bad.Count == 0, "window: one page at a time, the screen with the mouse is lit" + (bad.Count > 0 ? ": " + string.Join(", ", bad) : ""));
+    Check(bad.Count == 0, "window: one page at a time, the screen with the mouse is lit, the other one can be dragged" + (bad.Count > 0 ? ": " + string.Join(", ", bad) : ""));
   }
 }

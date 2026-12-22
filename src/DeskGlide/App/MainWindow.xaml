@@ -163,7 +163,7 @@
       </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
     </Track>
   </ControlTemplate></Setter.Value></Setter></Style>
-  <Style x:Key="Screen" TargetType="Border"><Setter Property="CornerRadius" Value="14"/><Setter Property="Margin" Value="5"/></Style>
+  <Style x:Key="Screen" TargetType="Border"><Setter Property="CornerRadius" Value="14"/><Setter Property="Width" Value="292"/><Setter Property="Height" Value="154"/></Style>
   <Style x:Key="PcName" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
 </Window.Resources>
 <Grid>
@@ -196,23 +196,22 @@
           <Border Style="{StaticResource Head}"><StackPanel>
             <TextBlock x:Name="Heading" Style="{StaticResource Title}" Text="DeskGlide"/>
             <TextBlock x:Name="Sub" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="0,4,0,0"/></StackPanel></Border>
-          <!-- the two PCs' screens, placed as on the desk; Fill sets the rows and columns, and what is plugged into each -->
-          <Grid x:Name="LayoutGrid" Margin="-5,0">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Border x:Name="BoxMe" Grid.Row="1" Grid.Column="1" Style="{StaticResource Screen}"><DockPanel Margin="22,18,22,20" LastChildFill="False">
-              <TextBlock x:Name="BoxMeName" DockPanel.Dock="Top" Style="{StaticResource PcName}" Margin="0,0,56,0"/>
-              <TextBlock x:Name="BoxMeTag" DockPanel.Dock="Top" Text="This PC" Margin="0,2,0,0"/>
+          <!-- the desk: both PCs' screens in an open area; the other PC's is dragged to where it stands (PlaceDesk) -->
+          <Border Height="344" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="14"><Canvas x:Name="Desk" ClipToBounds="True">
+            <Border x:Name="BoxMe" Style="{StaticResource Screen}"><DockPanel Margin="20,14,16,14" LastChildFill="False">
+              <TextBlock x:Name="BoxMeName" DockPanel.Dock="Top" Style="{StaticResource PcName}" Margin="0,0,44,0"/>
+              <TextBlock x:Name="BoxMeTag" DockPanel.Dock="Top" Text="This PC" Margin="0,1,0,0"/>
               <WrapPanel x:Name="FactsMe" DockPanel.Dock="Bottom"/></DockPanel></Border>
-            <Border x:Name="BoxPeer" Grid.Row="1" Grid.Column="0" Style="{StaticResource Screen}" Panel.ZIndex="1"><DockPanel Margin="22,18,22,20" LastChildFill="False">
-              <TextBlock x:Name="BoxPeerName" DockPanel.Dock="Top" Style="{StaticResource PcName}" Margin="0,0,56,0"/>
-              <TextBlock x:Name="BoxPeerTag" DockPanel.Dock="Top" Margin="0,2,0,0"/>
+            <Border x:Name="BoxPeer" Style="{StaticResource Screen}" Panel.ZIndex="1"><DockPanel Margin="20,14,16,14" LastChildFill="False">
+              <TextBlock x:Name="BoxPeerName" DockPanel.Dock="Top" Style="{StaticResource PcName}" Margin="0,0,44,0"/>
+              <TextBlock x:Name="BoxPeerTag" DockPanel.Dock="Top" Margin="0,1,0,0"/>
               <WrapPanel x:Name="FactsPeer" DockPanel.Dock="Bottom"/></DockPanel></Border>
             <!-- the logo's pointer, on the screen that has the mouse -->
-            <Path x:Name="Pointer" Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="2" Data="M0 0 L32 94 L49 49 L94 32 Z" Stretch="Uniform" Width="40" Height="40" Fill="{DynamicResource OnMouse}" Stroke="{DynamicResource Mouse}" StrokeThickness="1.5" StrokeLineJoin="Round"
-                  HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Hidden"><Path.RenderTransform><TranslateTransform/></Path.RenderTransform></Path>
-          </Grid>
-          <DockPanel Margin="0,11,0,0">
+            <Path x:Name="Pointer" Data="M0 0 L32 94 L49 49 L94 32 Z" Stretch="Uniform" Width="34" Height="34" Fill="{DynamicResource OnMouse}" Stroke="{DynamicResource Mouse}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False" Visibility="Hidden"/>
+            <!-- while dragging: the part of this PC's edge the other screen will sit against -->
+            <Rectangle x:Name="Landing" Panel.ZIndex="3" RadiusX="2" RadiusY="2" Fill="{DynamicResource Fg}" IsHitTestVisible="False" Visibility="Hidden"/>
+          </Canvas></Border>
+          <DockPanel Margin="0,14,0,0">
             <StackPanel x:Name="LayEdit" DockPanel.Dock="Right" Orientation="Horizontal">
               <TextBlock x:Name="LayLabel" VerticalAlignment="Center" Margin="0,0,12,0"/>
               <Border Width="290" Background="{DynamicResource Card}" CornerRadius="10" Padding="3"><UniformGrid Rows="1">

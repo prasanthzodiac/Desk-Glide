@@ -46,7 +46,7 @@
 - **Lock both PCs together** with Win+L (optional), and **game mode** for games that hold the pointer.
 - **Admin control (optional):** with a small Windows service on the controlled PC, the keyboard and mouse also work in admin windows, UAC prompts and the lock and sign-in screen there, and Ctrl+Alt+End presses Ctrl+Alt+Del there. See [Admin control](#admin-control-optional).
 - **Optional:** take a monitor that shows the other PC off this PC's desktop, so windows and the pointer can't get lost on it.
-- **Layout editor:** drag the other PC's screen to where it sits, like Windows' display settings.
+- **Layout editor:** drag the other PC's screen around the desk on Home to where it stands, like Windows' display settings. It stays where you put it, on both PCs.
 - **Live latency and packet loss** of the keyboard and mouse link in the window.
 - **Setup guide, light and dark theme, tray icon** that shows which PC has the mouse.
 - **Auto-update** from this repository's GitHub releases, SHA256-checked.
@@ -122,7 +122,7 @@ The window has a list of pages on the left. Each page starts with what is happen
 
 | Page | What it does |
 |---|---|
-| **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it sits, or pick Left / Right / Above / Below. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
+| **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it stands on your desk, or pick Left / Right / Above / Below; the mouse crosses anywhere along that edge. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
 | **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, locking both PCs together, and admin control. |
 | **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
 | **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |

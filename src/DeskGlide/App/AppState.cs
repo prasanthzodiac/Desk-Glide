@@ -43,7 +43,7 @@ public class AppState {
 public class MonInfo { public string Id, Path, Name; }
 public class PlanItem { public string Id, Path, Name; public int To, From; }
 public class LinkDef { public string From, Dir, To; }                 // a Synergy link: the other screen is on the Dir side of From
-public class Lay { public string Other, Dir; }                        // where the other PC is: on the Dir side of this one
+public class Lay { public string Other, Dir; public double At; }      // where the other PC is: on the Dir side of this one, At along it (0 = level, in screen lengths, down and right are +)
 public class LayoutView { public Lay Own, Syn, Show; }                 // DeskGlide's layout, Synergy's, and the one in use
 public class Hotkey { public string Text; public uint Mods, Vk; }     // RegisterHotKey values
 public class AudioMode { public int Send, Recv, Dev = -1; }

@@ -132,6 +132,10 @@ public static partial class SelfTest {
     PA = Pc("PC-B", 15); PB = Pc("PC-A", 15);
     PA.Layout = Dict("PC-B", "up"); PA.SyncAt = 9;
     Check(Rules.MergeSettings(PB, Msg(PA, "PC-A")) && Rules.LayoutStored(PB.Layout, "PC-B", "PC-A")?.Dir == "down", "layout not synced");
+    PA.Layout["*at"] = "0.4"; PA.SyncAt = 10;
+    Check(Rules.MergeSettings(PB, Msg(PA, "PC-A")) && Rules.LayoutStored(PA.Layout, "PC-A", "PC-B").At == 0.4 && Rules.LayoutStored(PB.Layout, "PC-B", "PC-A") is { Dir: "down", At: -0.4 }, "layout: the place along the side, mirrored on the other PC");
+    PA.Layout["*at"] = "NaN"; Check(Rules.LayoutStored(PA.Layout, "PC-A", "PC-B").At == 0, "layout: a bad place is level");
+    Check(Rules.Drop(300, 5, 292, 154) is { Dir: "right", At: 0 } && Rules.Drop(-280, 60, 292, 154) is { Dir: "left", At: 0.39 } && Rules.Drop(20, -150, 292, 154) is { Dir: "up", At: 0 } && Rules.Drop(200, 160, 292, 154) is { Dir: "down", At: 0.68 } && Rules.Drop(300, 150, 292, 154) is { Dir: "right", At: 0.75 }, "layout: where a dragged screen lands");
     PB.Layout = null; PB.SyncAt = 99;
     Check(Rules.MergeSettings(PB, Msg(PA, "PC-A")) && PB.Layout != null, "first layout not taken from an older message");
 

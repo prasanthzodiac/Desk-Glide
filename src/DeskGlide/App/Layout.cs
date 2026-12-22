@@ -42,10 +42,13 @@ public partial class AppCore {
     var own = Rules.LayoutStored(C.Layout, Name, C.Peer);
     return new LayoutView { Own = own, Syn = syn, Show = own ?? syn };
   }
-  public void SetLayout(string dir) {   // the other PC is on the dir side of this one ("left", "right", "up", "down")
-    if (C.Peer == "" || !Rules.Opp.ContainsKey(dir ?? "") || Ps.Eq(dir, CurrentLayout().Show?.Dir)) return;
-    C.Layout = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [C.Peer] = dir }; Changed();
-    Say("Layout: " + C.Peer + " is " + dir + " of this PC.");
+  public void SetLayout(string dir, double at = 0) {   // the other PC is on the dir side of this one ("left", "right", "up", "down"), at along it
+    var now = CurrentLayout().Show; bool same = Ps.Eq(dir, now?.Dir);
+    if (C.Peer == "" || !Rules.Opp.ContainsKey(dir ?? "") || same && at == now.At) return;
+    C.Layout = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [C.Peer] = dir };
+    if (at != 0) C.Layout["*at"] = at.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    Changed();
+    if (!same) Say("Layout: " + C.Peer + " is " + dir + " of this PC.");
   }
 
   public void SetLog(string p) {   // the Synergy log path from the Settings page

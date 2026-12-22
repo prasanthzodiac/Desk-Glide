@@ -18,7 +18,7 @@ namespace DeskGlide;
 public partial class MainWindow : Window {
   readonly AppCore core; readonly bool tray;   // tray: closing hides the window; without one (--console) it quits
   readonly (RadioButton Nav, FrameworkElement Page)[] pages;
-  bool refreshing; bool? dark; Point? drag, pointerAt; Border pointerOn; string monSig, healthSig;
+  bool refreshing; bool? dark; Point? drag; Point held; bool moved, placed; double deskWidth; string monSig, healthSig;
   readonly Dictionary<string, MonRow> monRows = new();
   class MonRow { public CheckBox Cb; public TextBlock Me, MeIn, Peer, PeerIn; }
   readonly List<HRow> healthRows = new();
@@ -146,27 +146,56 @@ public partial class MainWindow : Window {
     Click(WizBack, () => ShowWizard(core.S.Wiz - 1));
     Click(WizSkip, () => ShowWizard(0));
     // drag the other PC's screen around this one, like Windows' display settings
-    BoxPeer.RenderTransform = new TranslateTransform();
-    BoxPeer.MouseLeftButtonDown += (s, e) => { if (core.Paired) { drag = e.GetPosition(LayoutGrid); BoxPeer.CaptureMouse(); } };
-    BoxPeer.MouseMove += (s, e) => {
-      if (drag is not Point d) return;
-      var p = e.GetPosition(LayoutGrid); var t = (TranslateTransform)BoxPeer.RenderTransform; t.X = p.X - d.X; t.Y = p.Y - d.Y;
-    };
+    Desk.SizeChanged += (s, e) => Refresh();
+    BoxPeer.MouseLeftButtonDown += (s, e) => { if (core.Paired) { drag = e.GetPosition(BoxPeer); moved = false; BoxPeer.CaptureMouse(); } };
+    BoxPeer.MouseMove += (s, e) => { if (drag is Point d) { var p = e.GetPosition(Desk); DragPeer(p.X - d.X, p.Y - d.Y); } };
     BoxPeer.MouseLeftButtonUp += (s, e) => core.Do(DropPeer);
+    BoxPeer.LostMouseCapture += (s, e) => { if (drag != null) { EndDrag(); Refresh(); } };   // another window took over: back to where it was
   }
   bool Ask(string text, bool on) {
     return MessageBox.Show(this, text, "DeskGlide: admin control", MessageBoxButton.OKCancel, on ? MessageBoxImage.Information : MessageBoxImage.Question) == MessageBoxResult.OK;
   }
   void Tell(string msg) { if (msg != null) MessageBox.Show(this, msg, "DeskGlide"); }
 
-  void DropPeer() {   // the side of this PC's box where the other box was let go
-    if (drag == null) return;
-    drag = null; BoxPeer.ReleaseMouseCapture();
-    var p = BoxPeer.TranslatePoint(new Point(BoxPeer.ActualWidth / 2, BoxPeer.ActualHeight / 2), LayoutGrid);
-    var me = BoxMe.TranslatePoint(new Point(BoxMe.ActualWidth / 2, BoxMe.ActualHeight / 2), LayoutGrid);
-    var t = (TranslateTransform)BoxPeer.RenderTransform; t.X = 0; t.Y = 0;
-    double dx = p.X - me.X, dy = p.Y - me.Y;
-    core.SetLayout(Math.Abs(dx) >= Math.Abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"));
+  // ---------- the desk: both screens, the other PC's placed by hand ----------
+  const double Gap = 6;
+  static Point Beside(Lay l, double w, double h, double gap) {   // the other screen's corner, from this one's
+    return l.Dir switch { "left" => new(-w - gap, l.At * h), "up" => new(l.At * w, -h - gap), "down" => new(l.At * w, h + gap), _ => new(w + gap, l.At * h) };
+  }
+  void PlaceDesk(Lay lay, Border on) {   // both screens in the middle of the desk, and the pointer on the one with the mouse
+    if (drag != null || Desk.ActualWidth == 0) return;
+    double w = BoxMe.Width, h = BoxMe.Height; var by = Beside(lay ?? new Lay { Dir = "right" }, w, h, lay == null ? 28 : Gap);   // apart until a side is picked
+    var me = new Point(Math.Round((Desk.ActualWidth - w - by.X) / 2), Math.Round((Desk.ActualHeight - h - by.Y) / 2)); var peer = new Point(me.X + by.X, me.Y + by.Y);
+    bool glide = placed && SystemParameters.ClientAreaAnimation && deskWidth == Desk.ActualWidth;   // Windows' "Animation effects"; not while the window is resized
+    placed = true; deskWidth = Desk.ActualWidth;
+    Move(BoxMe, me, glide); Move(BoxPeer, peer, glide);
+    Panel.SetZIndex(Pointer, on == BoxPeer ? 2 : 0);   // a screen dragged over this one covers its pointer
+    Pointer.Visibility = on != null ? Visibility.Visible : Visibility.Hidden;
+    if (on != null) { var p = on == BoxMe ? me : peer; Move(Pointer, new Point(p.X + w - 52, p.Y + 16), glide); }
+  }
+  static void Move(FrameworkElement e, Point to, bool glide) {
+    if (to.Equals(e.Tag)) return;   // already there, or on its way
+    e.Tag = to;
+    foreach (var (prop, v) in new[] { (Canvas.LeftProperty, to.X), (Canvas.TopProperty, to.Y) }) {
+      double from = (double)e.GetValue(prop); e.BeginAnimation(prop, null); e.SetValue(prop, v);
+      if (glide && !double.IsNaN(from)) e.BeginAnimation(prop, new DoubleAnimation(from, v, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+    }
+  }
+  Lay DropAt() { return Rules.Drop(held.X - Canvas.GetLeft(BoxMe), held.Y - Canvas.GetTop(BoxMe), BoxMe.Width, BoxMe.Height); }
+  internal void DragPeer(double x, double y) {   // it follows the mouse inside the desk; a bar shows the edge it will sit against
+    if (!moved && Math.Abs(x - Canvas.GetLeft(BoxPeer)) + Math.Abs(y - Canvas.GetTop(BoxPeer)) < 4) return;   // a click isn't a drag
+    moved = true; held = new Point(x, y);   // as held, even past the desk's edge
+    Move(BoxPeer, new Point(Math.Clamp(x, 0, Math.Max(0, Desk.ActualWidth - BoxPeer.Width)), Math.Clamp(y, 0, Math.Max(0, Desk.ActualHeight - BoxPeer.Height))), false);
+    if (Pointer.IsVisible && core.S.Active == "peer") Move(Pointer, new Point(Canvas.GetLeft(BoxPeer) + BoxPeer.Width - 52, Canvas.GetTop(BoxPeer) + 16), false);
+    var l = DropAt(); double w = BoxMe.Width, h = BoxMe.Height, mx = Canvas.GetLeft(BoxMe), my = Canvas.GetTop(BoxMe); bool side = l.Dir is "left" or "right";
+    const double thick = 4; double len = side ? h : w, from = Math.Max(0, l.At) * len; len -= Math.Abs(l.At) * len;
+    Landing.Width = side ? thick : len; Landing.Height = side ? len : thick; Landing.Visibility = Visibility.Visible;
+    Move(Landing, side ? new Point(l.Dir == "left" ? mx - 1 - thick : mx + w + 1, my + from) : new Point(mx + from, l.Dir == "up" ? my - 1 - thick : my + h + 1), false);
+  }
+  void EndDrag() { drag = null; Landing.Visibility = Visibility.Hidden; BoxPeer.ReleaseMouseCapture(); }
+  internal void DropPeer() {   // let go: on that side of this PC, as far along it
+    var l = DropAt(); bool go = moved; moved = false; EndDrag();
+    if (go) core.SetLayout(l.Dir, l.At);
   }
 
   void ShowWizard(int step) {
@@ -224,7 +253,7 @@ public partial class MainWindow : Window {
     Sub.Text = S.Key == null ? "Pair with your other PC to get started." : pairing ? "Waiting for the other PC..." : C.Paused ? "The monitor and sound stay as they are. Turn it off in Settings."
       : !online ? "Make sure it is on, running DeskGlide, and on the same network (or set its address in Settings)."
       : !known ? (C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for your sharing app to report where the mouse is.")
-      : lay == null ? "Drag " + peer + "'s screen to the side of this PC where it sits, or pick a side below."
+      : lay == null ? "Drag " + peer + "'s screen to where it stands on your desk, or pick a side below."
       : "Move it off the " + edge + " edge of the screen to " + (S.Active == "me" ? "reach " : "come back to ") + (S.Active == "me" ? peer : me) + ".";
     Dot.Fill = B(C.Paused || S.Key == null ? "Fg2" : online ? "Good" : "Warn");
     NavState.Text = C.Paused ? "Paused" : S.Key == null ? "Not paired" : pairing ? "Pairing..." : online ? "Connected" : "Looking...";
@@ -232,19 +261,13 @@ public partial class MainWindow : Window {
     // the two screens
     BoxMeName.Text = me; Lit(BoxMe, S.Active == "me"); Lit(BoxPeer, S.Active == "peer");
     ShowIf(LayEdit, paired); ShowIf(SwitchHome, paired); ShowIf(GoPair, !paired);
-    if (drag == null) {
-      var (row, col) = dir switch { "left" => (1, 0), "up" => (0, 1), "down" => (2, 1), _ => (1, 2) };
-      Grid.SetRow(BoxPeer, row); Grid.SetColumn(BoxPeer, col);
-      for (int i = 0; i < 3; i++) LayoutGrid.ColumnDefinitions[i].Width = new GridLength(i == 1 || i == col ? 1 : 0, GridUnitType.Star);
-      BoxMe.Height = BoxPeer.Height = row == 1 ? 208 : 128;
-    }
     BoxPeerName.Text = paired ? peer : "Your other PC"; BoxPeerTag.Text = !paired ? "Not paired" : online ? "Connected" : "Not found";
-    ((UIElement)BoxPeer.Child).Opacity = online || !paired ? 1 : 0.7; BoxPeer.Cursor = paired ? Cursors.SizeAll : null; BoxPeer.ToolTip = paired ? "Drag to the side of this PC where the other PC is" : null;
+    ((UIElement)BoxPeer.Child).Opacity = online || !paired ? 1 : 0.7; BoxPeer.Cursor = paired ? Cursors.SizeAll : null; BoxPeer.ToolTip = paired ? "Drag it to where " + peer + " stands on your desk" : null;
     string mon1 = S.Mons.Count > 0 ? S.Mons[0].Id : null;
     Facts(FactsMe, Ps.Eq(C.KmHost, me), Ps.Eq(C.Hp, me), core.MyInput);
     Facts(FactsPeer, paired && Ps.Eq(C.KmHost, C.Peer), paired && Ps.Eq(C.Hp, C.Peer), !paired ? 0 : mon1 != null ? Rules.PeerInputOf(S.PeerInputs, S.PeerInput, mon1) : S.PeerInput);
-    PlacePointer(S.Active == "me" ? BoxMe : S.Active == "peer" ? BoxPeer : null);
-    LayLabel.Text = "Where is " + peer + "?";
+    PlaceDesk(lay, S.Active == "me" ? BoxMe : S.Active == "peer" ? BoxPeer : null);
+    LayLabel.Text = "Drag to place, or pick a side";
     LayLeft.IsChecked = dir == "left"; LayRight.IsChecked = dir == "right"; LayUp.IsChecked = dir == "up"; LayDown.IsChecked = dir == "down";
     bool differs = !C.Link && L.Own != null && L.Syn != null && !Ps.Eq(L.Syn.Dir, L.Own.Dir);
     LayoutMsg.Text = differs ? "Your sharing app's layout differs. Turn on keyboard and mouse sharing to use this one." : ""; ShowIf(LayoutMsg, differs);
@@ -393,28 +416,13 @@ public partial class MainWindow : Window {
     if (sig.Equals(p.Tag)) return;
     p.Tag = sig; p.Children.Clear();
     void Fact(string icon, string text) {   // Segoe Fluent Icons
-      var f = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 20, 0) };
+      var f = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 14, 0) };
       f.Children.Add(new TextBlock { Text = icon, FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
       f.Children.Add(new TextBlock { Text = text, FontSize = 13 }); p.Children.Add(f);
     }
     if (keys) Fact("\uE765", "Keyboard and mouse");
     if (phones) Fact("\uE7F6", "Headphones");
     if (input != 0) Fact("\uE7F4", Rules.InputName(input));
-  }
-
-  void PlacePointer(Border box) {   // the pointer glides to the other screen when the mouse went there
-    if (drag != null) return;
-    bool show = box != null && box.IsVisible;
-    Pointer.Visibility = show ? Visibility.Visible : Visibility.Hidden;
-    if (!show) { pointerAt = null; return; }
-    LayoutGrid.UpdateLayout();
-    var p = box.TranslatePoint(new Point(box.ActualWidth - 60, 20), LayoutGrid);
-    if (p == pointerAt) return;
-    bool glide = pointerAt != null && box != pointerOn && SystemParameters.ClientAreaAnimation;   // Windows' "Animation effects"
-    pointerAt = p; pointerOn = box; var t = (TranslateTransform)Pointer.RenderTransform;
-    DoubleAnimation To(double v) { return glide ? new DoubleAnimation(v, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } } : null; }
-    t.BeginAnimation(TranslateTransform.XProperty, To(p.X)); t.BeginAnimation(TranslateTransform.YProperty, To(p.Y));
-    if (!glide) { t.X = p.X; t.Y = p.Y; }
   }
 
   static bool Problem(HealthRow h) { return h.Color is "bad" or "warn"; }
