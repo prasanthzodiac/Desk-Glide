@@ -62,4 +62,6 @@ Make-Release.ps1        dotnet publish, zip, SHA256SUMS
 - [x] Share a window built (Windows.Graphics.Capture, `share` in cx), then removed: not needed with one monitor; target back to `net11.0-windows`
 - [x] Phase 3: admin control repairs itself (Health card: 5.x service, older build or no answer; `--service-repair`, one prompt, pairing kept)
 - [x] Phase 3: code-signing prep (`Make-Release.ps1` signs when `DESKGLIDE_SIGN_SHA1` is set; docs/signing.md); applying is the user's step
+- [x] Microsoft Store packages (MSIX and a versioned exe with `--install --silent`): docs/store.md; not submitted, not installed anywhere yet
+- [x] new logo (build/logo/deskglide.svg)
 - [ ] tested on both PCs
