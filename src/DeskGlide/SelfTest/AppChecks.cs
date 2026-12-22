@@ -254,6 +254,26 @@ public static partial class SelfTest {
     Check(c2.FetchedSig == c.FetchedSig && c2.FetchedPaths.Count == 2 && c2.FetchedPaths[0] == a, "fetch once: remembered across a restart (config.json)");
   }
 
+  // Pairing the admin control service: the elevated setup's half (AdminClient.Exchange) against the app's (AdminPairing) over loopback
+  static void AdminPairChecks() {
+    string dir = Path.Combine(Tmp, "admpair"); Directory.CreateDirectory(dir); int port = 47900 + Pid % 90; bool stop = false;
+    var core = new AppCore(new AppOptions { ConfigDir = dir, Name = "PC-A", Console = true }, null) { C = new Config { Peer = "PC-B" } }; core.S.Key = Pk;
+    core.udp = new System.Net.Sockets.UdpClient(port); var to = new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port);
+    var th = new Thread(() => { while (!stop) { core.ReceiveControl(); Thread.Sleep(5); } }); th.Start();
+    try {
+      using var u = new System.Net.Sockets.UdpClient(0);
+      byte[] k = AdminClient.Exchange(u, Pk, "PC-B", "id1", to, 4, out string chk);
+      Check(k != null && chk == core.S.AdminPend.Check && H(k) == H(core.S.AdminPend.Key), "admin pairing: both PCs show " + chk + " and hold the same key");
+      Check(AdminClient.Exchange(u, Pk, "PC-B", "id2", to, 1, out _) == null && core.S.AdminPend.Id == "id1", "admin pairing: a second number isn't drawn within 3 s");
+      core.S.AdminPend.At = DateTime.UtcNow.AddSeconds(-5);
+      void Send(string adm, string f, byte[] v) { byte[] b = Encoding.UTF8.GetBytes(Dg.Seal(Pk, "{\"n\":\"PC-B\",\"adm\":\"" + adm + "\",\"id\":\"id3\",\"" + f + "\":\"" + B64(v) + "\"}")); u.Send(b, b.Length, to); }
+      using SvcPair p1 = new SvcPair(), p2 = new SvcPair();
+      Send("commit", "c", SvcPair.Commit(p1.Pub)); Check(Until(() => core.S.AdminPend.Id == "id3") && core.S.AdminPend.Check == null, "admin pairing: no number until the key is shown");
+      Send("reveal", "pub", p2.Pub); Thread.Sleep(200); Check(core.S.AdminPend.Check == null, "admin pairing: another key than the promised one refused");
+      Send("reveal", "pub", p1.Pub); Check(Until(() => core.S.AdminPend.Check != null), "admin pairing: the promised one accepted");
+    } finally { stop = true; th.Join(); core.udp.Close(); }
+  }
+
   // config.json: new installs, upgrades from DeskGlide 2 and 3, round trip, DPAPI-protected keys. A temp copy only.
   static void ConfigChecks() {
     string dir = Path.Combine(Tmp, "config"), path = Path.Combine(dir, "config.json");
@@ -284,5 +304,21 @@ public static partial class SelfTest {
     C.Save(path); Check(!File.ReadAllText(path).Contains("a2V5") && Load().Key == "a2V5", "plain key migrated");
     File.WriteAllText(path, "{\"peer\":\"PC-B\",\"key\":\"dpapi:AAAA\"}"); var u = Load(); Check(u.Key == "" && u.Peer == "", "unreadable key means unpaired, no crash");
     C = Load(); C.Key = ""; C.Save(path); Check(M(File.ReadAllText(path), "\"key\":\\s*\"\""), "no key stays empty");
+    foreach (string junk in new[] { "", "\0\0\0\0", "{\"peer\":\"PC-", "[1]" }) { File.WriteAllText(path, junk); C = Load(); Check(C.WasBad && C.Peer == "" && !File.Exists(path) && File.ReadAllText(path + ".bad") == junk, "a damaged settings file is set aside, no crash"); }
+    Check(!Load().WasBad, "and the next start is a normal one");
+    // the other PC's messages: replays refused, a clock set back recovers; names that would reach a command line
+    long now = 1800000000000;
+    Check(Rules.Fresh(now + 1, now, false, now) && !Rules.Fresh(now, now, false, now) && !Rules.Fresh(now - 1000, now, false, now), "a state message must be newer than the last");
+    Check(!Rules.Fresh(now - 3600000, now, true, now) && Rules.Fresh(now + 5, now + 86400000, true, now), "after silence: an hour-old recorded one refused, a corrected clock accepted");
+    Check(Rules.PcName("DESKTOP-A1B2C3D") && Rules.PcName("büro_1.lan") && !Rules.PcName("a & calc") && !Rules.PcName("a\"b") && !Rules.PcName("a\n") && !Rules.PcName(""), "PC names: plain ones only");
+    var sc = new Config { FetchedSig = "sig", FetchedPaths = new() { "C:/private" } }; Check(!Rules.SafeSettings(sc).Contains("private"), "the settings sent with the log don't list copied files");
+    // deleting the exe after an uninstall: only once it is no longer in use
+    string gone = Path.Combine(dir, "removed & x.exe"); File.WriteAllText(gone, "x");
+    using (new FileStream(gone, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+      Process.Start(new ProcessStartInfo("cmd.exe", Install.RemoveLater(gone)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
+      Thread.Sleep(3000); Check(File.Exists(gone), "uninstall: a file still in use stays");
+    }
+    Check(Until(() => !File.Exists(gone), 8000), "uninstall: deleted once it is free");
+    Check(File.Exists(Path.Combine(Install.ExeDir, "DeskGlide.exe")), "the folder updates go to is the one with the exe");
   }
 }

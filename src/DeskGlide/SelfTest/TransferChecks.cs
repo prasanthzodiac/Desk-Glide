@@ -57,6 +57,23 @@ public static partial class SelfTest {
     Check(st == "ok" && got.Length == 2 && got[0] == Path.Combine(dst, "report (2).pdf") && got[1] == Path.Combine(dst, "Photos"), "transfer: " + st + " " + string.Join(",", got));
     Check(H(File.ReadAllBytes(Path.Combine(dst, "report (2).pdf"))) == H(big) && File.ReadAllText(Path.Combine(dst, @"Photos\2026\a.txt")) == "one\r\n" && Directory.Exists(Path.Combine(dst, @"Photos\2026\empty")) && Leftovers() == 0, "transfer: contents, empty folder, no leftovers");
 
+    // a folder with thousands of files (its list is far over one data frame), two items of the same name, a file still being written
+    string many = Path.Combine(src, "Many"); Directory.CreateDirectory(many); for (int i = 0; i < 3000; i++) File.WriteAllText(Path.Combine(many, "a file with a fairly long name " + i + ".txt"), "");
+    Files.Offer(new[] { many }); st = Pull(pk, Files.OfferId, 1L << 30);
+    Check(st == "ok" && Directory.GetFiles(Path.Combine(dst, "Many")).Length == 3000, "transfer: a folder with 3000 files: " + st);
+    foreach (string d in new[] { "One", "Two" }) { Directory.CreateDirectory(Path.Combine(src, d, "Same")); File.WriteAllText(Path.Combine(src, d, "note.txt"), d); File.WriteAllText(Path.Combine(src, d, "Same", "in.txt"), d); }
+    Files.Offer(new[] { Path.Combine(src, @"One\note.txt"), Path.Combine(src, @"Two\note.txt"), Path.Combine(src, @"One\Same"), Path.Combine(src, @"Two\Same") }); st = Pull(pk, Files.OfferId, 1L << 30); got = Files.Result ?? new string[0];
+    Check(st == "ok" && got.Length == 4 && File.ReadAllText(got[0]) == "One" && File.ReadAllText(got[1]) == "Two" && File.ReadAllText(Path.Combine(got[2], "in.txt")) == "One" && File.ReadAllText(Path.Combine(got[3], "in.txt")) == "Two", "transfer: items of the same name all arrive: " + st + " " + string.Join(",", got));
+    string log = Path.Combine(src, "log.txt"); File.WriteAllBytes(log, new byte[30 << 20]); bool stop = false;
+    var wr = new Thread(() => { using var f = new FileStream(log, FileMode.Append, FileAccess.Write, FileShare.ReadWrite); while (!stop) { f.Write(big, 0, 5000); f.Flush(); } }); wr.Start();
+    Files.Offer(new[] { log, Path.Combine(src, @"Photos\b.txt") }); st = Pull(pk, Files.OfferId, 1L << 30); stop = true; wr.Join(); got = Files.Result ?? new string[0];
+    Check(st == "ok" && got.Length == 2 && new FileInfo(got[0]).Length >= 30 << 20 && File.ReadAllText(got[1]) == "two\r\n", "transfer: a file that grows meanwhile arrives as it was listed: " + st);
+    // more connections than the server takes at once: the rest are closed, and it still serves afterwards
+    var idle = new List<TcpClient>(); for (int i = 0; i < 40; i++) try { idle.Add(new TcpClient("127.0.0.1", fport)); } catch { }
+    Check(Until(() => idle.Count(c => c.Client.Poll(0, SelectMode.SelectRead)) >= 20), "file server: idle connections over the limit are closed");
+    foreach (var c in idle) c.Close(); Thread.Sleep(300);
+    Files.Offer(offer); st = Pull(pk, Files.OfferId, 1L << 30); Check(st == "ok", "file server: works again after them: " + st);
+
     // clipboard (text and pictures, DeskGlide Link): its own request on the file port, chunked, capped, gone when replaced
     byte[] txt = Encoding.UTF8.GetBytes("Grüße " + new string('x', 100000)); Check(Clip.Offer("text", txt), "clip offer");
     string PullClip(byte[] key, string id) { Clip.Fetch("127.0.0.1", fport, key, id); Until(() => Clip.Status != "busy", 10000); return Clip.Status; }

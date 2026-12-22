@@ -173,6 +173,11 @@ public static partial class SelfTest {
       A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active && B.Controlled), "link: across again");
       Took(); A.FeedKey(0xA2, 0x1D, 0, 1); A.FeedKey(0xA4, 0x38, 0, 2); A.FeedKey(3, 0x46, 1, 3);
       Check(Until(() => !A.Active && !B.Controlled) && M(string.Join(";", Took()), "key 1D down;key 38 down.*key (1D|38) up;key (1D|38) up$"), "link: panic key takes control back, releases Ctrl and Alt there");
+      // the panic key on the other PC: the keyboard PC hears of it, or everything typed would go nowhere
+      A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active && B.Controlled), "link: across for a panic there");
+      B.Panic(); Check(Until(() => !A.Active && !B.Controlled, 1000), "link: panic on the other PC brings the keyboard and mouse back here");
+      Thread.Sleep(200); A.SetCursor(1900, 540); A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active && B.Controlled) && !Until(() => !A.Active, 300), "link: and crossing works as before after it");
+      A.Panic(); Until(() => !A.Active && !B.Controlled); A.SetCursor(1900, 540);
       // game mode: the other PC's game holds the pointer, so raw running sums go instead
       A.Game = true; B.TestBlocked = true; Thread.Sleep(400);   // a heartbeat carries it over
       A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active), "link: across, game on the other PC");
@@ -243,5 +248,27 @@ public static partial class SelfTest {
       using (var u = new UdpClient()) u.Send(vp, vp.Length, "127.0.0.1", lp);
       Check(Until(() => A.VersionMsg != "") && M(A.VersionMsg, "PC-C is newer. Update DeskGlide on this PC"), "version mismatch shown: " + A.VersionMsg);
     } finally { A.Stop(); B.Stop(); }
+    HelloReplay(lp + 2);
+  }
+
+  // A recorded hello of an earlier session, sent again while the link is down, must not bring that session (and its recorded
+  // keys) back. The other PC is played by hand here: its hellos, with a nonce of our choice.
+  static void HelloReplay(int port) {
+    byte[] hk = Dg.SessionKey(Pk, "link hello", new byte[0]), mine = null; var e = TestLink(One, "PC-A");
+    using var u = new UdpClient(port + 1); u.Client.ReceiveTimeout = 200;
+    byte[] Hello(byte[] nonce) {   // a hello that knows the engine's nonce
+      var b = new byte[20]; mine?.CopyTo(b, 0); BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).CopyTo(b, 8); Encoding.UTF8.GetBytes("PC-B").CopyTo(b, 16);
+      return LinkProto.Seal(hk, 0, nonce, b, b.Length, LinkProto.Version);
+    }
+    void Send(byte[] p) { u.Send(p, p.Length, "127.0.0.1", port); }
+    try {
+      e.Start(port, port + 1);
+      Check(Until(() => { try { var from = new IPEndPoint(IPAddress.Any, 0); byte[] p = u.Receive(ref from); return p[3] == 0 && LinkProto.Open(hk, p, p.Length, out _, out _, out mine) != null; } catch { return false; } }), "hello replay: the engine's own hello read");
+      byte[] first = Hello(Seq(1, 8)); Send(first); Check(Until(() => e.Up), "hello replay: first session up");
+      Thread.Sleep(5); Send(Hello(Seq(50, 8))); Check(Until(() => e.Up), "hello replay: the other PC restarted");
+      Check(Until(() => !e.Up, 4000), "hello replay: the link goes down");
+      Send(first); Check(!Until(() => e.Up, 400), "a recorded hello of an earlier session doesn't bring it back");
+      Send(Hello(Seq(50, 8))); Check(Until(() => e.Up), "the real one still reconnects");
+    } finally { e.Stop(); }
   }
 }

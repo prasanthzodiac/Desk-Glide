@@ -45,6 +45,11 @@ public static class Install {
     foreach (var v in ArpValues(exe, AppCore.Version)) k.SetValue(v.Key, v.Value);
   }
 
+  // The folder of DeskGlide.exe itself. Not AppContext.BaseDirectory: for a single-file exe that is where it unpacks, under %TEMP%.
+  public static string ExeDir { get { return Path.GetDirectoryName(Environment.ProcessPath); } }
+  // cmd.exe arguments: delete that file as soon as it isn't running any more (tried every 2 s, for half an hour)
+  public static string RemoveLater(string file) { return "/d /c for /l %i in (1,1,900) do (ping -n 3 127.0.0.1 >nul & del /q \"" + file + "\" & if not exist \"" + file + "\" exit)"; }
+
   // Returns the lines to show the user
   public static List<string> Run(AppOptions o) {
     var said = new List<string>();
@@ -58,9 +63,14 @@ public static class Install {
       }
       SetStartup(false, exe); foreach (string l in AppLnks) File.Delete(l);
       Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(ArpKey, false);
-      if (SamePath(Path.GetDirectoryName(self), appDir))   // can't delete the running exe: a hidden cmd does once this has quit
-        Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + appDir + "\"") { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
-      else try { Directory.Delete(appDir, true); } catch { }
+      try { Environment.CurrentDirectory = o.DataDir; } catch { }   // not in the folder that goes
+      if (SamePath(Path.GetDirectoryName(self), appDir)) try {
+        // Windows won't delete a running exe but does move it: out of the folder, and a hidden cmd deletes it once this copy has
+        // quit (its message may stay open for a while). Under a name of its own, so a new install meanwhile is safe.
+        string gone = Path.Combine(o.DataDir, "removed-" + Dg.Hex(Dg.Random(4)) + ".exe"); File.Move(self, gone);
+        Process.Start(new ProcessStartInfo("cmd.exe", RemoveLater(gone)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
+      } catch { }
+      try { Directory.Delete(appDir, true); } catch { }
       said.Add("DeskGlide removed. Your settings are kept in " + o.ConfigDir);
       return said;
     }

@@ -8,8 +8,10 @@ namespace DeskGlide;
 // DeskGlide alone: its files go to a temp folder (never %APPDATA%\DeskGlide or real shortcuts), its ports are derived from
 // this process's id (never 6990-6993), and DeskGlide Link runs with NoInject (no hooks, no Raw Input, no SendInput).
 // --quick skips the timing-sensitive parts: the link loopback and hotspot simulations and the service in console mode.
+// --only link,window runs only the areas whose name contains one of those (several copies can run at once).
 // 0 = every check passed; 1 = the first failure, printed as "self-check FAILED: ...".
 public static partial class SelfTest {
+  static string[] only;                          // --only: parts of area names; null = all
   static int n;                                  // checks passed
   static readonly AppState S = new AppState();   // the app's state, for the state message (DeskGlide.ps1's $S)
   static string Tmp;                             // everything the self-test writes goes under here
@@ -19,6 +21,7 @@ public static partial class SelfTest {
   public static int Run(string[] args) {
     if (GetStdHandle(-11) == IntPtr.Zero) AttachConsole(-1);   // a WinExe started from a console: print there (redirected output already works)
     bool quick = args.Any(a => Regex.IsMatch(a, "^(--|-|/)quick$", RegexOptions.IgnoreCase));
+    int oi = Array.FindIndex(args, a => Regex.IsMatch(a, "^(--|-|/)only$", RegexOptions.IgnoreCase)); only = oi >= 0 && oi + 1 < args.Length ? args[oi + 1].Split(',') : null;
     bool noInject = Link.NoInject; Link.NoInject = true;
     n = 0; Tmp = Path.Combine(Path.GetTempPath(), "deskglide-selftest-" + Pid);
     try {
@@ -33,7 +36,8 @@ public static partial class SelfTest {
       Area("link", LinkChecks);
       if (!quick) Area("link loopback", LoopbackChecks);
       Area("service", () => ServiceChecks(quick));
-      if (!quick) {
+      if (only != null) { }
+      else if (!quick) {
         Console.WriteLine("link loopback: moves p50/p99/max " + latMove + ", keys " + latKey + ", heartbeat RTT " + F2(rtt) + " ms, loss noticed after " + (int)lossMs + " ms, back after " + (int)backMs + " ms");
         Console.WriteLine("service: " + svcChecks + " security checks, loopback with this sender ok");
         Console.WriteLine("link hotspot (10% loss, 0..50 ms jitter, 300 ms outage): cursor jumps " + jumps + ", keys in order, recovered " + (int)recMs + " ms after the outage; " + hot);
@@ -43,6 +47,7 @@ public static partial class SelfTest {
       }
       Area("install", InstallChecks);
       Area("config", ConfigChecks);
+      Area("admin pairing", AdminPairChecks);
       Area("logs, diagnostics, fetch once", DiagChecks);
       Area("wake and health", WakeChecks);
       Area("window", WindowChecks);
@@ -60,6 +65,7 @@ public static partial class SelfTest {
 
   static void Check(bool ok, string what) { if (!ok) throw new Failed("self-check FAILED: " + what); n++; }
   static void Area(string name, Action a) {
+    if (only != null && !only.Any(o => name.Contains(o, StringComparison.OrdinalIgnoreCase))) return;
     int before = n; var t = Stopwatch.StartNew();
     a();
     Console.WriteLine(name + ": ok (" + (n - before) + " checks, " + t.ElapsedMilliseconds + " ms)");

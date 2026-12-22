@@ -61,6 +61,8 @@ public static partial class SelfTest {
       Dg.RecvMode = 0; Dg.Target = null; Dg.Key = null;
     }
     // sound buffer: a short dry spell (late packets) grows it, silence doesn't, a calm half minute shrinks it, never past 120 ms
+    var jn = new JitterBuf(); jn.Starved(-2000000000); jn.Resumed(-1999999950); Check(jn.Gaps == 1 && jn.Target == 4, "sound buffer adapts after 25 days without a restart too (negative tick count)");
+    Dg.Muted.Add("no such app"); Dg.MuteOthers(false, Environment.ProcessId); Check(Dg.Muted.Remove("no such app"), "unmute: an app that isn't there now is kept for later, and no error without a speaker");
     var jb = new JitterBuf(); int t = 1000000; jb.Starved(t); jb.Resumed(t + 50); int b1 = jb.Target;
     jb.Starved(t + 100); jb.Resumed(t + 5000); int b2 = jb.Target;
     for (int i = 0; i < 10; i++) { jb.Starved(t + 6000); jb.Resumed(t + 6040); } int b3 = jb.Target;

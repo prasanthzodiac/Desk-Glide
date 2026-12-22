@@ -77,6 +77,7 @@ public partial class AppCore {
 
   // The user reaches for the other PC (the mouse at its edge, its hotkey, Switch monitor now): wake it if it has been gone a while
   void AutoWake() {
+    if (S.Link?.Up == true || S.Svc?["up"] == "1") return;   // it answers on the keyboard and mouse link: awake
     var now = DateTime.UtcNow;
     if (Wol.Due(C.Wake, C.PeerMac, S.PeerSeen, S.WakeAt, now)) WakePeer();
     else if (C.Wake && Paired && C.PeerMac == "" && (now - S.PeerSeen).TotalSeconds > 30)

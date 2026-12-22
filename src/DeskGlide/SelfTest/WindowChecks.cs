@@ -23,20 +23,20 @@ public static partial class SelfTest {
       Check(low.Count == 0, "window: contrast, " + name + (low.Count > 0 ? ": " + string.Join(", ", low) : ""));
     }
 
-    string dir = Path.Combine(Path.GetTempPath(), "DeskGlide-window-" + Environment.ProcessId), fail = null; var bad = new List<string>();
+    string dir = Path.Combine(Path.GetTempPath(), "DeskGlide-window-" + Environment.ProcessId), fail = null, step = "start"; var bad = new List<string>();
     Directory.CreateDirectory(dir);
     var th = new Thread(() => {
       try {
         var core = new AppCore(new AppOptions { ConfigDir = dir, Name = "DESKTOP", Shot = "none" }, null);
         core.C = new Config { Peer = "LAPTOP", Link = true, KmHost = "DESKTOP", Layout = new() { ["DESKTOP"] = "left" } }; core.S.Key = new byte[32]; core.S.WizDone = true;
-        core.Demo("me");
-        var w = new MainWindow(core, false, true); w.ShowWindow();
+        core.Demo("me"); step = "new window";
+        var w = new MainWindow(core, false, true); step = "show"; w.ShowWindow(); step = "shown";
         T Get<T>(string n) where T : class { return (T)w.FindName(n); }
         void Still() {   // the glide is only for the eye
           foreach (FrameworkElement e in Get<Canvas>("Desk").Children) { e.BeginAnimation(Canvas.LeftProperty, null); e.BeginAnimation(Canvas.TopProperty, null); }
         }
         void Drag(double dx, double dy, string dir, double at) {   // the other PC's screen let go dx, dy from this one's
-          Border me = Get<Border>("BoxMe"), peer = Get<Border>("BoxPeer"); Still();
+          step = "drag " + dir; Border me = Get<Border>("BoxMe"), peer = Get<Border>("BoxPeer"); Still();
           w.DragPeer(Canvas.GetLeft(me) + dx, Canvas.GetTop(me) + dy); w.DropPeer(); w.Refresh(); Still();
           var l = core.CurrentLayout().Show; double x = Canvas.GetLeft(peer) - Canvas.GetLeft(me), y = Canvas.GetTop(peer) - Canvas.GetTop(me);
           if (l.Dir != dir || l.At != at) bad.Add("dragged " + dir + " landed " + l.Dir + " " + l.At);
@@ -45,7 +45,7 @@ public static partial class SelfTest {
           if (Get<FrameworkElement>("Landing").IsVisible) bad.Add("the landing bar stays");
         }
         void Mouse(string on, string off) {
-          w.UpdateLayout(); w.Refresh(); w.UpdateLayout();
+          step = on; w.UpdateLayout(); w.Refresh(); w.UpdateLayout();
           Border lit = Get<Border>(on), other = Get<Border>(off); var p = Get<System.Windows.Shapes.Path>("Pointer");
           if (!Equals(lit.Background, w.Resources["Mouse"]) || !Equals(other.Background, w.Resources["Card"])) bad.Add(on + " isn't the one lit");
           Still();
@@ -57,16 +57,18 @@ public static partial class SelfTest {
         Drag(700, 0, "right", 0); Drag(-900, 80, "left", 0.52); Drag(600, 400, "down", 0.75); Drag(-219, -300, "up", -0.75); Drag(2, -154, "up", 0);
         string[] pages = { "Home", "Keys", "Mon", "Sound", "Files", "Pair", "Set", "Help" };
         foreach (string n in pages) {
-          Get<RadioButton>("N" + n).IsChecked = true;
+          step = n; Get<RadioButton>("N" + n).IsChecked = true;
           var open = pages.Where(x => Get<StackPanel>("P" + x).Visibility == Visibility.Visible).ToArray();
           if (open.Length != 1 || open[0] != n) bad.Add(n + " opens " + string.Join("+", open));
         }
-        w.Hide();
+        step = "hide"; w.Hide();
       } catch (Exception e) { fail = e.ToString(); }
-      System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+      step += ", shutdown"; System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); step += ", ended";
     }) { IsBackground = true };
     th.SetApartmentState(ApartmentState.STA); th.Start();
-    if (!th.Join(20000)) fail = "it didn't finish";
+    // handle this thread's messages meanwhile, like the app's main thread does: Windows ends the window's thread only once this one answers
+    for (long t0 = Environment.TickCount64; !th.Join(10) && Environment.TickCount64 - t0 < 20000;) System.Windows.Forms.Application.DoEvents();
+    if (th.IsAlive) fail = "it didn't finish (at: " + step + ")";
     try { Directory.Delete(dir, true); } catch { }
     Check(fail == null, "window: opens" + (fail != null ? ": " + fail : ""));
     Check(bad.Count == 0, "window: one page at a time, the screen with the mouse is lit, the other one can be dragged" + (bad.Count > 0 ? ": " + string.Join(", ", bad) : ""));

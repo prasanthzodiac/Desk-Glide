@@ -342,7 +342,7 @@ public static class Dg {
   static void SendLoop() {
     while (true) {
       try {
-        if (SendMode != capMode) StopCapture();   // switched between sound and microphone
+        if (CaptureStale || SendMode != capMode) { CaptureStale = false; StopCapture(); }   // another default device, or switched between sound and microphone
         if (SendMode != 0 && udp != null) Sent += PumpSend(100); else Thread.Sleep(100);
       } catch (Exception e) { LastError = e.Message; Thread.Sleep(1000); }
     }
@@ -415,10 +415,11 @@ public static class Dg {
     public void OnDeviceStateChanged(string id, int state) { EndpointsChanged = true; }
     public void OnDeviceAdded(string id) { EndpointsChanged = true; }
     public void OnDeviceRemoved(string id) { EndpointsChanged = true; }
-    public void OnDefaultDeviceChanged(int flow, int role, string id) { if (flow == 0) EndpointsChanged = true; }
+    public void OnDefaultDeviceChanged(int flow, int role, string id) { if (flow == 0) EndpointsChanged = true; if (role == 0) CaptureStale = true; }
     public void OnPropertyValueChanged(string id, PropKey key) { }
   }
   public static volatile bool EndpointsChanged;
+  static volatile bool CaptureStale;   // capture goes on with the device it was opened on: open the new default one
   static IMMDeviceEnumerator watchEn; static EndpointWatch watch;   // kept alive: Windows holds the callback until the process ends
   public static bool WatchEndpoints() {
     if (watch != null) return true;
@@ -715,10 +716,24 @@ public static class Dg {
   }
 
   // mute=true: mute every app on the default output except selfPid (new apps get caught on the next call).
-  // mute=false: unmute only the apps we muted, so apps the user muted stay muted.
+  // mute=false: unmute only the apps we muted, so apps the user muted stay muted. On every output: the default may have changed
+  // since. The ones not found (app closed, device unplugged) stay in Muted: Windows keeps them muted for their next start.
+  // Never throws: with no output device or no audio service there is nothing to do.
   public static void MuteOthers(bool mute, int selfPid) {
-    var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
-    IMMDevice dev; Check(en.GetDefaultAudioEndpoint(0, 0, out dev));
+    try {
+      var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo(); IMMDevice dev; var devs = new List<IMMDevice>();
+      if (mute) { if (en.GetDefaultAudioEndpoint(0, 0, out dev) >= 0) devs.Add(dev); }
+      else {
+        IMMDeviceCollection all; Check(en.EnumAudioEndpoints(0, 1, out all)); int c; Check(all.GetCount(out c));   // eRender, DEVICE_STATE_ACTIVE
+        for (int i = 0; i < c; i++) if (all.Item(i, out dev) >= 0) devs.Add(dev);
+        Marshal.ReleaseComObject(all);
+      }
+      var done = new HashSet<string>();
+      foreach (var d in devs) { try { MuteOn(d, mute, selfPid, done); } catch { } Marshal.ReleaseComObject(d); }   // one dead device must not stop the rest
+      Muted.ExceptWith(done); Marshal.ReleaseComObject(en);
+    } catch { }
+  }
+  static void MuteOn(IMMDevice dev, bool mute, int selfPid, HashSet<string> done) {   // done: the ids of Muted that are unmuted now
     Guid iid = typeof(IAudioSessionManager2).GUID; object o;
     Check(dev.Activate(ref iid, 23, IntPtr.Zero, out o));
     var mgr = (IAudioSessionManager2)o;
@@ -733,11 +748,10 @@ public static class Dg {
         string id; if (ctl.GetSessionIdentifier(out id) < 0 || id == null) continue;
         bool m; vol.GetMute(out m);
         if (mute && !m) { vol.SetMute(true, IntPtr.Zero); Muted.Add(id); }
-        else if (!mute && m && Muted.Contains(id)) vol.SetMute(false, IntPtr.Zero);
+        else if (!mute && Muted.Contains(id)) { if (m) vol.SetMute(false, IntPtr.Zero); done.Add(id); }
       } finally { Marshal.ReleaseComObject(s); }
     }
-    if (!mute) Muted.Clear();
-    Marshal.ReleaseComObject(list); Marshal.ReleaseComObject(mgr); Marshal.ReleaseComObject(dev); Marshal.ReleaseComObject(en);
+    Marshal.ReleaseComObject(list); Marshal.ReleaseComObject(mgr);
   }
 }
 

@@ -80,6 +80,7 @@ public partial class AppCore {
   void LearnInput(DateTime now) {
     if (S.Active != "me" || S.InputOk || (now - S.ActiveSince).TotalSeconds < 3 || (now - S.ReadAt).TotalSeconds < 10) return;
     S.ReadAt = now; bool answered = false, changed = false;
+    if (S.Mons.Count == 0) return;   // none listed (a laptop's own screen, one just switched away): nothing was asked
     foreach (var m in S.Mons) {   // one input per monitor; a monitor still showing the other PC is asked again later
       int v = Dg.GetInputOf(m.Id); if (v < 0) continue;
       answered = true;
@@ -87,8 +88,9 @@ public partial class AppCore {
       S.InputOk = true;
       if (!C.Inputs.TryGetValue(m.Id, out int had) || had != v) { C.Inputs[m.Id] = v; changed = true; Say("This PC is on input " + v + " of " + m.Name + "."); }
     }
-    S.Ddc = answered;
-    if (!answered) Once("ddc", "The monitor does not answer DDC/CI. Turn on DDC/CI in the monitor's menu.", "error");
+    // a monitor busy waking or switching misses a question now and then: only three in a row count
+    if (answered) { S.Ddc = true; S.DdcMiss = 0; } else if (++S.DdcMiss >= 3) S.Ddc = false;
+    if (S.DdcMiss >= 3) Once("ddc", "The monitor does not answer DDC/CI. Turn on DDC/CI in the monitor's menu.", "error");
     int first = S.Mons.Count > 0 && C.Inputs.TryGetValue(S.Mons[0].Id, out int f0) ? f0 : 0;   // 'i' for DeskGlide 3 peers and the setup guide
     if (first != 0 && first != C.Input) { C.Input = first; changed = true; }
     if (changed) { SaveConfig(); SendState(); }

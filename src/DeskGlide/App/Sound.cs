@@ -16,11 +16,13 @@ public partial class AppCore {
     Dg.SendMode = a.Send; Dg.RecvMode = a.Recv; Dg.RecvDevice = a.Dev;
     Dg.RemoteOn = Ps.Eq(C.Audio, "both") || S.Active == "peer";
     Dg.Volume = Math.Clamp(C.Vol, 0, 100) / 100f;
-    if (a.Recv == Dg.Sound && Ps.Eq(C.Audio, "follow") && S.Active == "peer") Dg.MuteOthers(true, Environment.ProcessId);
-    else if (Dg.Muted.Count > 0) Dg.MuteOthers(false, Environment.ProcessId);
+    if (a.Recv == Dg.Sound && Ps.Eq(C.Audio, "follow") && S.Active == "peer") { Dg.MuteOthers(true, Environment.ProcessId); unmuteAt = DateTime.MinValue; }
+    else if (Dg.Muted.Count > 0 && now >= unmuteAt) { Dg.MuteOthers(false, Environment.ProcessId); unmuteAt = now.AddSeconds(10); }   // left: apps closed meanwhile, or on an unplugged device; Windows keeps them muted, so try again
     SaveMuted();
     if (!string.IsNullOrEmpty(Dg.LastError)) Say("Audio: " + Dg.LastError, "error");
   }
+
+  DateTime unmuteAt = DateTime.MinValue;
 
   // Headphones follow: Windows says when speakers come and go (Dg.WatchEndpoints); then look again for a few seconds, as a
   // Bluetooth headset takes a moment to settle. HpSense decides; the setting changes as if picked here, so it syncs.
@@ -47,8 +49,9 @@ public partial class AppCore {
   }
   public static void RestoreMuted(string mutedPath) {   // unmute the apps a previous run muted (crash, kill, uninstall)
     if (!File.Exists(mutedPath)) return;
-    foreach (string id in File.ReadAllLines(mutedPath)) Dg.Muted.Add(id);
-    Dg.MuteOthers(false, Environment.ProcessId); File.Delete(mutedPath);
+    foreach (string id in File.ReadAllLines(mutedPath)) if (id != "") Dg.Muted.Add(id);
+    Dg.MuteOthers(false, Environment.ProcessId);
+    if (Dg.Muted.Count == 0) File.Delete(mutedPath); else File.WriteAllLines(mutedPath, Dg.Muted);   // the rest when they show up again
   }
 
   // The Sound page's text: the VB-Cable warning first, else why sound plays or not, and how late

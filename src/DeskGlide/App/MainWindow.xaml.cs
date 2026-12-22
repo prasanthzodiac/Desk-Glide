@@ -111,6 +111,7 @@ public partial class MainWindow : Window {
     Click(PairGo, () => core.PairEntered(CodeIn.Text)); OnEnter(CodeIn, core.PairEntered);
     Click(AddrGo, () => core.UseAddress(AddrIn.Text)); OnEnter(AddrIn, core.UseAddress);
     Commit(AddrSet, core.UseAddress);
+    foreach (var t in new[] { AddrIn, AddrSet }) t.GotFocus += (s, e) => core.S.AddrErr = "";   // typing again: the old error goes
     Click(Unpair, core.UnpairClick);
     Click(PairCancel, core.Unpair);
     Commit(LogPath, core.SetLog);
@@ -145,6 +146,11 @@ public partial class MainWindow : Window {
     Click(WizNext, () => ShowWizard(core.S.Wiz >= 6 ? 0 : core.S.Wiz + 1));
     Click(WizBack, () => ShowWizard(core.S.Wiz - 1));
     Click(WizSkip, () => ShowWizard(0));
+    // a screen reader says "Sound: Off", not just "Off"
+    foreach (var (label, rbs) in new[] { ("Keyboard and mouse plugged into", new[] { KmMe, KmPeer }), ("Sound", new[] { AFollow, ABoth, AOff }), ("Headphones plugged into", new[] { HpMe, HpPeer }),
+      ("Microphone", new[] { MFollow, MAlways, MOff }), ("The other PC stands", new[] { LayLeft, LayRight, LayUp, LayDown }) })
+      foreach (var rb in rbs) rb.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new System.Windows.Data.Binding("Content") { Source = rb, StringFormat = label + ": {0}" });
+    PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && drag != null) { moved = false; EndDrag(); Refresh(); e.Handled = true; } };   // Esc: back to where it was
     // drag the other PC's screen around this one, like Windows' display settings
     Desk.SizeChanged += (s, e) => Refresh();
     BoxPeer.MouseLeftButtonDown += (s, e) => { if (core.Paired) { drag = e.GetPosition(BoxPeer); moved = false; BoxPeer.CaptureMouse(); } };
@@ -229,7 +235,7 @@ public partial class MainWindow : Window {
   }
   Brush B(string k) { return (Brush)Resources[k]; }
   static void ShowIf(UIElement e, bool c) { e.Visibility = c ? Visibility.Visible : Visibility.Collapsed; }
-  static void Put(TextBox t, string v) { if (!t.IsKeyboardFocused) t.Text = v; }   // not while the user types in it
+  static void Put(TextBox t, string v) { if (!t.IsFocused) t.Text = v; }   // not while the user types in it, nor while another window is in front (then only IsKeyboardFocused turns false)
   static T Styled<T>(T e, string style) where T : FrameworkElement { e.SetResourceReference(StyleProperty, style); return e; }
 
   // ---------- refresh (DeskGlide.ps1's Update-Ui) ----------
@@ -247,9 +253,10 @@ public partial class MainWindow : Window {
 
     // header
     bool known = S.Active == "me" || S.Active == "peer"; var L = core.CurrentLayout(); var lay = L.Show; string dir = (lay?.Dir ?? "").ToLowerInvariant();
+    string goes = (!C.Link && L.Syn != null ? L.Syn.Dir : dir).ToLowerInvariant();   // while another app moves the mouse, its layout says which edge
     string on = S.Active == "me" ? me : paired ? peer : S.ActiveName;
     Heading.Text = S.Key == null ? "Not paired yet" : pairing ? "Pairing..." : C.Paused ? "Paused" : !online ? "Looking for " + peer + "..." : known ? "The mouse is on " + on : "Connected to " + peer;
-    string edge = (S.Active == "peer" ? dir switch { "left" => "right", "right" => "left", "up" => "down", _ => "up" } : dir) switch { "left" => "left", "right" => "right", "up" => "top", _ => "bottom" };   // the way back is the opposite edge
+    string edge = (S.Active == "peer" ? goes switch { "left" => "right", "right" => "left", "up" => "down", _ => "up" } : goes) switch { "left" => "left", "right" => "right", "up" => "top", _ => "bottom" };   // the way back is the opposite edge
     Sub.Text = S.Key == null ? "Pair with your other PC to get started." : pairing ? "Waiting for the other PC..." : C.Paused ? "The monitor and sound stay as they are. Turn it off in Settings."
       : !online ? "Make sure it is on, running DeskGlide, and on the same network (or set its address in Settings)."
       : !known ? (C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for your sharing app to report where the mouse is.")
@@ -301,7 +308,8 @@ public partial class MainWindow : Window {
       } else LinkStats.Inlines.Add(new Run("Measuring the connection..."));
       if (l.Wireless && S.Psave) tips.Add("Your Wi-Fi saves power between packets; for smoother control set Power mode to Best performance or use a cable.");
     }
-    if (S.AdminPend != null && (DateTime.UtcNow - S.AdminPend.At).TotalMinutes < 3) tips.Add("Admin control on " + peer + ": check that it shows " + S.AdminPend.Check + ", then confirm there.");
+    if (S.HkErr != "") tips.Add(S.HkErr);   // the panic key among them
+    if (S.AdminPend?.Check != null && (DateTime.UtcNow - S.AdminPend.At).TotalMinutes < 3) tips.Add("Admin control on " + peer + ": check that it shows " + S.AdminPend.Check + ", then confirm there.");
     LinkTip.Text = string.Join("\n", tips); ShowIf(LinkTip, tips.Count > 0);
     ShowIf(LinkMore, C.Link);
     if (S.SpeedAt == null && Speed.Value != C.LinkSpeed) Speed.Value = C.LinkSpeed;

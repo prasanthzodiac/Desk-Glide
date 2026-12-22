@@ -34,7 +34,7 @@ public partial class AppCore {
     if (S.FixedIp == null) Say("Can't find the address " + C.PeerAddress + ".");
   }
 
-  void ReceiveControl() {
+  internal void ReceiveControl() {
     while (udp.Available > 0) {
       var ep = new IPEndPoint(IPAddress.Any, 0);
       string json = Dg.Open(S.Key, Encoding.UTF8.GetString(udp.Receive(ref ep)));
@@ -42,16 +42,20 @@ public partial class AppCore {
       if (JsonNode.Parse(json) is not JsonObject m) continue;
       string n = Ps.Str(m["n"]);
       if (Ps.Eq(n, Name)) continue;            // our own broadcast
+      // the name goes into the switch script's and the admin setup's command lines: a plain PC name or nothing
+      if (C.Peer == "" && !Rules.PcName(n)) { Once("badname", "The other PC's name has characters DeskGlide doesn't accept. Give it a plain name in Windows' Settings.", "error"); continue; }
       if (C.Peer == "") { C.Peer = n; S.Code = ""; SaveConfig(); Say("Paired with " + n + ".", "info"); }
       if (!Ps.Eq(n, C.Peer)) continue;
       if (Ps.Bool(m["adm"])) { AdminPairing(m, ep); continue; }   // pairing the other PC's admin control service: its own messages
       // the other PC wants what was copied here but can't connect in (firewall): connect out to it. Always to the known
       // peer, never an address from a message. ponytail: no replay guard; a replay only makes this PC dial the peer, which needs the key
       if (Ps.Bool(m["rv"])) { if (S.PeerAddr != null) Files.Reverse(S.PeerAddr.ToString(), O.PeerPort + 1, Ps.Str(m["rv"])); continue; }
-      // ponytail: replay guard is "timestamp must grow"; it resets after 30 s of silence so a peer whose clock jumped back recovers
-      if ((DateTime.UtcNow - S.PeerSeen).TotalSeconds > 30) S.LastT = 0;
-      if (Ps.Long(m["t"]) <= S.LastT) continue;
-      S.LastT = Ps.Long(m["t"]); S.OkCtl++;
+      long t = Ps.Long(m["t"]); bool quiet = (DateTime.UtcNow - S.PeerSeen).TotalSeconds > 30;
+      if (!Rules.Fresh(t, C.PeerT, quiet, Ps.NowMs)) {
+        if (quiet) Once("clock", "Ignoring messages from " + n + " that are older than its last ones. If it stays offline here, check the date and time on both PCs.");
+        continue;
+      }
+      C.PeerT = t; S.OkCtl++;   // saved with the next change and when DeskGlide quits
       if (S.PeerAddr == null || !S.PeerAddr.Equals(ep.Address)) { Say("Found " + n + " at " + ep.Address + "."); S.MyMac = Wol.MacToward(ep.Address); }
       S.PeerAddr = ep.Address; S.PeerSeen = DateTime.UtcNow;
       LearnMac(Ps.Str(m["mac"]), ep.Address);
@@ -79,23 +83,32 @@ public partial class AppCore {
     }
   }
 
-  // The other PC's elevated setup pairs its admin control service with this PC (SvcPair): answer its ECDH offer and show the
+  // The other PC's elevated setup pairs its admin control service with this PC (SvcPair): answer its ECDH exchange and show the
   // number to compare there; once the user confirmed it there (and the service took the key), keep the service's key.
   void AdminPairing(JsonObject m, IPEndPoint ep) {
     string adm = Ps.Str(m["adm"]), id = Ps.Str(m["id"]), n = Ps.Str(m["n"]);
-    if (adm == "offer") {
-      if (S.AdminPend == null || S.AdminPend.Id != id) {   // it resends its offer: the same answer each time
-        byte[] theirs; try { theirs = Convert.FromBase64String(Ps.Str(m["pub"])); } catch { return; }
-        byte[] mine, k; string chk;
-        using (var p = new SvcPair()) { mine = p.Pub; k = p.Finish(theirs, mine, theirs, out chk); }
-        if (k == null) return;
-        S.AdminPend = new AdminPending { Id = id, Key = k, Check = chk, Mine = mine, At = DateTime.UtcNow };
-        Say("Admin control on " + n + ": check that it shows " + chk + ", then confirm there.", "info");
-        if (!O.Console) ShowRequested?.Invoke();
+    byte[] B(string f) { try { return Convert.FromBase64String(Ps.Str(m[f])); } catch { return null; } }
+    void Reply(string what, byte[] pub) { SendRaw(new JsonObject { ["n"] = Name, ["adm"] = what, ["id"] = id, ["pub"] = pub == null ? null : Convert.ToBase64String(pub) }.ToJsonString(), ep); }
+    if (adm == "commit" || adm == "offer") {   // "offer": the setup of DeskGlide 5.2 to 6.0, which sends its key at once
+      if (S.AdminPend == null || S.AdminPend.Id != id) {   // it resends: the same answer each time
+        if (S.AdminPend != null && (DateTime.UtcNow - S.AdminPend.At).TotalSeconds < 3) return;   // one new number every 3 s at most, so nobody can draw numbers until one fits
+        byte[] theirs = B("pub"), c = B("c"); var p = new SvcPair();
+        var n1 = new AdminPending { Id = id, Mine = p.Pub, At = DateTime.UtcNow };
+        if (adm == "commit") { if (c == null || c.Length != 32) { p.Dispose(); return; } n1.Commit = c; n1.Pair = p; }
+        else { n1.Key = p.Finish(theirs, n1.Mine, theirs, out n1.Check); p.Dispose(); if (n1.Key == null) return; }
+        S.AdminPend?.Pair?.Dispose(); S.AdminPend = n1;
+        if (n1.Check != null) ShowCheck(n);
       }
+      Reply("answer", S.AdminPend.Mine);
+    } else if (adm == "reveal" && S.AdminPend != null && id == S.AdminPend.Id) {
       var a = S.AdminPend;
-      SendRaw(new JsonObject { ["n"] = Name, ["adm"] = "answer", ["id"] = a.Id, ["pub"] = Convert.ToBase64String(a.Mine) }.ToJsonString(), ep);
-    } else if (adm == "done" && S.AdminPend != null && id == S.AdminPend.Id) {
+      if (a.Pair != null) {
+        byte[] theirs = B("pub"); if (theirs == null || !SvcPair.Commit(theirs).AsSpan().SequenceEqual(a.Commit)) return;   // not the key it promised
+        a.Key = a.Pair.Finish(theirs, a.Mine, theirs, out a.Check); if (a.Key == null) return;
+        a.Pair.Dispose(); a.Pair = null; ShowCheck(n);
+      }
+      Reply("shown", null);
+    } else if (adm == "done" && S.AdminPend?.Key != null && id == S.AdminPend.Id) {
       byte[] proof; try { proof = Convert.FromBase64String(Ps.Str(m["proof"])); } catch { proof = null; }
       if (proof != null && Dg.Hex(proof) == Dg.Hex(SvcPair.Proof(S.AdminPend.Key, S.AdminPend.Id))) {
         S.AdminKey = S.AdminPend.Key; C.AdminKey = Convert.ToBase64String(S.AdminKey); C.PeerAdmin = true; SaveConfig();
@@ -103,6 +116,10 @@ public partial class AppCore {
       }
       S.AdminPend = null;
     }
+  }
+  void ShowCheck(string n) {
+    Say("Admin control on " + n + ": check that it shows " + S.AdminPend.Check + ", then confirm there.", "info");
+    if (!O.Console) ShowRequested?.Invoke();
   }
 
   // A ticket the other PC brings when it connects out to here: the transfer then works even if its firewall blocks
@@ -118,7 +135,7 @@ public partial class AppCore {
   public void SetKey(string code) {
     if (Dg.NormCode(code).Length != 8) throw new ArgumentException("That code doesn't look right. It has 8 letters and digits, like ABCD-EFGH.");
     S.Key = Dg.DeriveKey(code); C.Key = Convert.ToBase64String(S.Key);
-    C.Peer = ""; S.PeerAddr = null; S.LastT = 0; S.PairStart = DateTime.UtcNow; S.PairErr = "";
+    C.Peer = ""; S.PeerAddr = null; C.PeerT = 0; S.PairStart = DateTime.UtcNow; S.PairErr = "";
     SaveConfig(); Say("Pairing: waiting for the other PC..."); SendState();
   }
   public void ShowCode() {   // "Show a code": this PC makes the code, the other PC types it
@@ -132,7 +149,7 @@ public partial class AppCore {
     S.Key = null; C.Key = ""; C.Peer = ""; C.PeerAddress = ""; S.PeerAddr = null; S.FixedIp = null;
     S.Code = ""; S.PairErr = ""; S.UnpairAt = null; S.PeerInput = 0; S.PeerLinks = new();
     C.AdminKey = ""; C.PeerAdmin = false; S.AdminKey = null; C.PeerIn = 0; C.PeerInputs = Ps.Map(); S.PeerInputs = Ps.Map();
-    C.PeerMac = "";
+    C.PeerMac = ""; C.PeerT = 0; S.AddrErr = "";
     SaveConfig(); Say("Unpaired.");
   }
   public bool UnpairArmed { get { return S.UnpairAt != null && (DateTime.UtcNow - S.UnpairAt.Value).TotalSeconds < 5; } }   // the button reads "Click again to unpair"

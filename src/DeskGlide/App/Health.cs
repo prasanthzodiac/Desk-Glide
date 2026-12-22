@@ -44,6 +44,7 @@ public static partial class Rules {
     // the monitor: DDC/CI answers, both inputs known
     var plan = SwitchPlan(s.Mons, cfg.MonOff, s.PeerInputs, s.PeerInput);
     if (!paired) Row("Monitor", "off", "Pair first");
+    else if (cfg.Paused) Row("Monitor", "off", "Paused");
     else if (!cfg.Monitor) { var r = Row("Monitor", "warn", "Doesn't follow the mouse"); r.Fix = "monitor"; r.FixText = "Turn on Monitor follows mouse"; }
     else if (s.Mons.Count == 0) Row("Monitor", "off", "No monitor DeskGlide can talk to");
     else if (s.Ddc == false) Row("Monitor", "bad", "Doesn't answer: turn on DDC/CI in its menu");
@@ -94,6 +95,7 @@ public static partial class Rules {
     else if (s.Upd != null && s.Upd.Stage == "get") Row("Updates", "warn", "Downloading DeskGlide " + s.Newer?.Ver + "...");
     else if (s.Newer != null) { var r = Row("Updates", "warn", "DeskGlide " + s.Newer.Ver + " is available"); r.Fix = "update"; r.FixText = "Install DeskGlide " + s.Newer.Ver; }
     else if (online && !s.PeerCx.Contains("log")) Row("Updates", "warn", peer + " runs DeskGlide 5: update it there");
+    else if (Install.Packaged) Row("Updates", "good", "Updated by the Microsoft Store");
     else if (cfg.UpdateAt == 0) Row("Updates", "off", "Not checked yet");
     else Row("Updates", "good", "Up to date");
     return o;

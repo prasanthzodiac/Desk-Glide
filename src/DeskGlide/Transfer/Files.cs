@@ -23,11 +23,22 @@ public static class Files {
   public static void Offer(string[] paths) { OfferPaths = paths; OfferId = paths == null ? "" : Dg.Hex(Dg.Random(8)); }
   public static void Serve(int port) {
     var t = new Thread(() => {
-      var l = new TcpListener(IPAddress.Any, port); l.Start();
-      while (true) { var c = l.AcceptTcpClient(); var w = new Thread(() => ServeOne(c)); w.IsBackground = true; w.Start(); }
+      while (true) {   // the port taken, or an accept that failed: said once in the log, tried again; never the end of the app
+        TcpListener l = null;
+        try {
+          l = new TcpListener(IPAddress.Any, port); l.Start(); ListenError = "";
+          while (true) {
+            var c = l.AcceptTcpClient();
+            if (Interlocked.Increment(ref serving) > MaxServing) { Interlocked.Decrement(ref serving); c.Close(); continue; }
+            var w = new Thread(() => { try { ServeOne(c); } finally { Interlocked.Decrement(ref serving); } }); w.IsBackground = true; w.Start();
+          }
+        } catch (Exception e) { ListenError = e.Message; try { l?.Stop(); } catch { } Thread.Sleep(5000); }
+      }
     });
     t.IsBackground = true; t.Start();
   }
+  const int MaxServing = 16; static int serving;   // connections at once: anyone on the network can connect, the key is checked after
+  public static volatile string ListenError = "";
   static void ServeOne(TcpClient c) {
     bool handed = false;
     try {
@@ -112,13 +123,14 @@ public static class Files {
     string[] paths = OfferPaths;
     if (paths == null || id != OfferId) { WriteFrame(s, k, 'S', tx++, Encoding.UTF8.GetBytes("gone"), 0, 4); return; }
     var list = new List<KeyValuePair<string, string>>(); var m = new StringBuilder();   // relative path -> full path
+    var lens = new List<long>(); var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var p in paths) {
-      string top = Path.GetFileName(p.TrimEnd('\\'));
-      if (File.Exists(p)) { list.Add(new KeyValuePair<string, string>(top, p)); m.Append("F\t" + new FileInfo(p).Length + "\t" + top + "\n"); continue; }
+      string top = TopName(used, Path.GetFileName(p.TrimEnd('\\')), Directory.Exists(p));
+      if (File.Exists(p)) { long len = new FileInfo(p).Length; lens.Add(len); list.Add(new KeyValuePair<string, string>(top, p)); m.Append("F\t" + len + "\t" + top + "\n"); continue; }
       var root = new DirectoryInfo(p); m.Append("D\t" + top + "\n");
       foreach (var d in root.EnumerateDirectories("*", SearchOption.AllDirectories)) m.Append("D\t" + top + "/" + Rel(root, d.FullName) + "\n");
       foreach (var f in root.EnumerateFiles("*", SearchOption.AllDirectories)) {
-        string r = top + "/" + Rel(root, f.FullName); list.Add(new KeyValuePair<string, string>(r, f.FullName)); m.Append("F\t" + f.Length + "\t" + r + "\n");
+        string r = top + "/" + Rel(root, f.FullName); long len = f.Length; lens.Add(len); list.Add(new KeyValuePair<string, string>(r, f.FullName)); m.Append("F\t" + len + "\t" + r + "\n");
       }
     }
     string at = "";
@@ -130,10 +142,19 @@ public static class Files {
     byte[] mb = Encoding.UTF8.GetBytes("ok\n" + at + m); WriteFrame(s, k, 'S', tx++, mb, 0, mb.Length);
     var buf = new byte[65536];
     for (int i = si; i < list.Count; i++) using (var f = new FileStream(list[i].Value, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
-      if (i == si) f.Seek(sn, SeekOrigin.Begin);
-      int n; while ((n = f.Read(buf, 0, buf.Length)) > 0) WriteFrame(s, k, 'S', tx++, buf, 0, n);
+      long left = lens[i]; if (i == si) { f.Seek(sn, SeekOrigin.Begin); left -= sn; }
+      while (left > 0) {   // exactly the listed length: a log still being written grows meanwhile, and the receiver counts bytes
+        int n = f.Read(buf, 0, (int)Math.Min(buf.Length, left)); if (n <= 0) throw new IOException(list[i].Key + " got shorter while it was copied");
+        WriteFrame(s, k, 'S', tx++, buf, 0, n); left -= n;
+      }
     }
     WriteFrame(s, k, 'S', tx++, buf, 0, 0);   // end
+  }
+  // Two copied items with the same name (search results, two folders): the second becomes "name (2).ext"
+  static string TopName(HashSet<string> used, string name, bool dir) {
+    string b = dir ? name : Path.GetFileNameWithoutExtension(name), x = dir ? "" : Path.GetExtension(name), t = name;
+    for (int i = 2; !used.Add(t); i++) t = b + " (" + i + ")" + x;
+    return t;
   }
   static string Rel(DirectoryInfo root, string full) { return full.Substring(root.FullName.TrimEnd('\\').Length + 1).Replace('\\', '/'); }
 
@@ -193,7 +214,7 @@ public static class Files {
         }
         byte[] ib = Encoding.UTF8.GetBytes(req); WriteFrame(s, k, 'R', tx++, ib, 0, ib.Length);
         string man;   // the sender drops a request it cannot decrypt, so a closed connection here means another pairing key (or, resuming, a cut)
-        try { man = Encoding.UTF8.GetString(ReadFrame(s, k, 'S', rx++)); } catch (IOException) { if (cancelled || resume) throw; throw new Refused("the other PC refused: it is not paired with this one"); }
+        try { man = Encoding.UTF8.GetString(ReadFrame(s, k, 'S', rx++, MaxList)); } catch (IOException) { if (cancelled || resume) throw; throw new Refused("the other PC refused: it is not paired with this one"); }
         c.ReceiveTimeout = 60000;
         if (!man.StartsWith("ok\n")) throw new Refused("the other PC no longer offers these files (copied something else?)");
         man = man.Substring(3);
@@ -296,9 +317,10 @@ public static class Files {
     byte[] e = Dg.Encrypt(k, Ad(dir, seq), b, off, n);
     s.Write(BitConverter.GetBytes(e.Length), 0, 4); s.Write(e, 0, e.Length);
   }
-  internal static byte[] ReadFrame(Stream s, byte[] k, char dir, long seq) {
+  const int MaxList = 32 << 20;   // the file list is one frame: a folder with thousands of files needs far more than a data frame
+  internal static byte[] ReadFrame(Stream s, byte[] k, char dir, long seq, int max = 70000) {
     int n = BitConverter.ToInt32(ReadN(s, 4), 0);
-    if (n < 0 || n > 70000) throw new IOException("bad frame");
+    if (n < 0 || n > max) throw new IOException("bad frame");
     byte[] d = Dg.Decrypt(k, Ad(dir, seq), ReadN(s, n), 0, n);
     if (d == null) throw new IOException("the other PC isn't paired with this one, or the data was changed on the way");
     return d;

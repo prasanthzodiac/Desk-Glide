@@ -24,7 +24,7 @@ public partial class AppCore {
   public event Action ShowRequested;          // show the window (DeskGlide was started again; the other PC pairs its admin control)
   public event Action ExitRequested;          // quit the app (an update is installing)
 
-  readonly EventWaitHandle showEvt; UdpClient udp;
+  readonly EventWaitHandle showEvt; internal UdpClient udp;
   readonly List<string> recent = new(); const int RecentMax = 500;
 
   public AppCore(AppOptions o, EventWaitHandle showEvent) {
@@ -70,6 +70,7 @@ public partial class AppCore {
     C = Config.Load(CfgPath, Name); S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;   // known from before a restart
     RotateLog(LogPath, OldLogPath);
     File.WriteAllText(LogPath, "DeskGlide " + Version + " started " + DateTime.Now.ToString(CultureInfo.InvariantCulture) + (O.DryRun ? " [dry run]" : "") + "\r\n");
+    if (C.WasBad) Say("The settings file was damaged. DeskGlide kept it as config.json.bad and started with new settings: pair your PCs again.", "error");
     SaveConfig();   // writes the upgraded format
     Dg.AppId("DeskGlide");
     if (O.NoInject) Link.NoInject = true;
@@ -99,7 +100,7 @@ public partial class AppCore {
     Dg.SendMode = 0; Dg.RecvMode = 0;
     if (Dg.Detached) Dg.Reattach();   // never leave a monitor off the desktop
     if (Dg.Muted.Count > 0) Dg.MuteOthers(false, Environment.ProcessId);
-    try { SaveMuted(); } catch { }
+    try { SaveMuted(); SaveConfig(); } catch { }   // the settings too: the other PC's last timestamp
   }
 
   // The timer: every 100 ms the mouse, hotkeys and clipboard; the rest twice a second
@@ -138,6 +139,7 @@ public partial class AppCore {
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
     if (S.N % 30 == 0) AdminRepair = AdminClient.RepairReason(SvcPipe.Last != null);   // every 3 s, not at the first tick: the pipe is asked first
     PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
+    if (Files.ListenError != "") Once("filesport", "The other PC can't fetch copied files from here: " + Files.ListenError + " (TCP port " + (O.Port + 1) + ")", "error");
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();
@@ -186,7 +188,8 @@ public partial class AppCore {
 
   // ---------- settings from the window and the tray ----------
   // A setting changed here: newest settings win on both PCs
-  void Changed() { C.SyncAt = Ps.NowMs; SaveConfig(); Updated?.Invoke(); SendState(); }
+  void Changed() { C.SyncAt = Math.Max(C.SyncAt + 1, Ps.NowMs);   // newer than the last change, even one made on a PC whose clock is ahead
+    SaveConfig(); Updated?.Invoke(); SendState(); }
   public void SetMonitor(bool on) { if (C.Monitor != on) { C.Monitor = on; Changed(); } }   // Monitor follows mouse
   public void SetPaused(bool on) { if (C.Paused != on) { C.Paused = on; Changed(); } }
   public void SetDetach(bool on) { if (C.Detach != on) { C.Detach = on; SaveConfig(); if (!on) ReattachMonitors(); } }
@@ -221,7 +224,7 @@ public partial class AppCore {
   public void OpenDrop() { Directory.CreateDirectory(O.DropDir); Open("explorer.exe", "\"" + O.DropDir + "\""); }
   public void CancelFetch() { Files.Cancel(); }
   public void OpenHelp() {
-    string md = Path.Combine(AppContext.BaseDirectory, "README.md");
+    string md = Path.Combine(Install.ExeDir, "README.md");
     if (!File.Exists(md)) { Open("https://github.com/" + UpdateRepo + "#readme"); return; }   // ponytail: README.md ships next to the exe; the web page otherwise
     using (var k = Registry.ClassesRoot.OpenSubKey(".md")) if (k != null) Open(md); else Open("notepad.exe", "\"" + md + "\"");
   }

@@ -5,7 +5,7 @@ public class SvcCore {
   readonly SvcOptions o; volatile Link link; volatile byte[] key; Dictionary<string, string> cfg;
   volatile bool running, restart; Thread pipeT, superT; readonly ManualResetEvent stop = new ManualResetEvent(false); readonly AutoResetEvent nudge = new AutoResetEvent(false);
   volatile Mon[] mons = new Mon[0]; readonly object gate = new object(), helperGate = new object(), logGate = new object();
-  IntPtr helperProc; uint helperSession = uint.MaxValue; Stream toHelper, fromHelper; int helperAt, quickExits, linkTry = -100000, pipeErrAt = -100000;
+  IntPtr helperProc; uint helperSession = uint.MaxValue; Stream toHelper, fromHelper; int helperAt, quickExits; long linkTry = -100000, pipeErrAt = -100000;   // the last two: TickCount64 (TickCount turns negative after 25 days)
   public int Dropped, RefusedCmds;
   public SvcCore(SvcOptions opt) { o = opt; }
 
@@ -68,8 +68,8 @@ public class SvcCore {
         Helper();
         var l = link; if (l != null) Drain(l);
         if (restart) { restart = false; StopLink("new settings"); linkTry = -100000; }
-        if (link == null && key != null && Enabled && Environment.TickCount - linkTry > 5000) {
-          linkTry = Environment.TickCount;
+        if (link == null && key != null && Enabled && Environment.TickCount64 - linkTry > 5000) {
+          linkTry = Environment.TickCount64;
           try { StartLink(); } catch (Exception e) { Log("can't start DeskGlide Link: " + e.Message + " (trying again in 5 s; DeskGlide on this PC lets go of the port once it sees the service)"); }
         }
       } catch (Exception e) { Log("error: " + e.Message); }
@@ -123,23 +123,24 @@ public class SvcCore {
   void PipeLoop() {
     NamedPipeServerStream next = null;
     while (running) {
-      var s = next ?? NewPipe(); next = null;
+      var s = next ?? NewPipe(true); next = null;
       if (s == null) { stop.WaitOne(1000); continue; }
       try {
         var ar = s.BeginWaitForConnection(null, null);
         if (WaitHandle.WaitAny(new[] { ar.AsyncWaitHandle, stop }) == 1) break;
         s.EndWaitForConnection(ar);
-        next = NewPipe();   // the next instance first: the name is never free for another program between clients
+        next = NewPipe(false);   // the next instance first: the name is never free for another program between clients
         Serve(s);
       } catch (Exception e) { if (running) Log("control pipe: " + e.Message); }
       finally { s.Dispose(); }
     }
     if (next != null) next.Dispose();
   }
-  NamedPipeServerStream NewPipe() {
-    try { return NamedPipeServerStreamAcl.Create(o.Pipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, SvcAcl.Pipe(o.Service)); }
+  // first: Windows refuses it when any program already has the name; joining that program's pipe would put it under that program's rules
+  NamedPipeServerStream NewPipe(bool first) {
+    try { return NamedPipeServerStreamAcl.Create(o.Pipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : 0), 1024, 1024, SvcAcl.Pipe(o.Service)); }
     catch (Exception e) {
-      if (Environment.TickCount - pipeErrAt > 60000) { pipeErrAt = Environment.TickCount; Log("can't open the control pipe (does another program hold its name?): " + e.Message); }
+      if (Environment.TickCount64 - pipeErrAt > 60000) { pipeErrAt = Environment.TickCount64; Log("can't open the control pipe (does another program hold its name?): " + e.Message); }
       return null;
     }
   }

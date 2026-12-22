@@ -13,7 +13,7 @@ public class AppState {
   public IPAddress PeerAddr; public DateTime PeerSeen = DateTime.MinValue;
   public int PeerInput; public Dictionary<string, int> PeerInputs = Ps.Map();
   public List<LinkDef> PeerLinks = new();
-  public long LastT, T;                               // replay guard: the other PC's last timestamp; ours
+  public long T;                                      // our last timestamp (the other PC's: Config.PeerT)
   public DateTime LastSend = DateTime.MinValue, RoleAt = DateTime.UtcNow, StatAt = DateTime.UtcNow;
   public int N, OkCtl, BadCtl;
   public string LastErr = ""; public DateTime LastErrAt = DateTime.MinValue;
@@ -37,7 +37,7 @@ public class AppState {
   public string DragOut = "", PeerDrag = "";   // a file drag caught at the edge here, as its offer's id ('dr'); the other PC's
   public ClipOffer ClipOffer, PeerClip; public string ClipGot = "", ClipSig = ""; public DateTime ClipSetAt = DateTime.MinValue; public DateTime? ClipBusyAt;
   public SvcStatus Svc; public byte[] AdminKey; public AdminPending AdminPend; public bool AdminWant; public DateTime? AdminUntil;
-  public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
+  public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc; public int DdcMiss;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
 }
 
 public class MonInfo { public string Id, Path, Name; }
@@ -50,7 +50,7 @@ public class AudioMode { public int Send, Recv, Dev = -1; }
 public class Verify { public DateTime At; public List<PlanItem> Items; public int Tries; public string Active; }
 public class NewerRelease { public string Ver, Url, Sha, Page; }
 public class UpdateJob { public string Stage, Dir; public Job Job; }
-public class AdminPending { public string Id, Check; public byte[] Key, Mine; public DateTime At; }
+public class AdminPending { public string Id, Check; public byte[] Key, Mine, Commit; public SvcPair Pair; public DateTime At; }   // Check: null until the number can be shown
 
 // Files on the clipboard, as offered in the state message ('fo'): small, so it fits; the names are only for the window
 // W (DeskGlide 6, 'w'): the newest write time of the files (UTC ticks), so an edit that keeps the size still reads as new; 0 from 5.x

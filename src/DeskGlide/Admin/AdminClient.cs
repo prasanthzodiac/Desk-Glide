@@ -73,11 +73,19 @@ public static class AdminClient {
     // Program Files already lets only administrators change it; this makes sure: SYSTEM and Administrators full, Users read
     Tool("icacls.exe", SvcDir, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX", "/Q");
     foreach (string f in Old5) File.Delete(Path.Combine(SvcDir, f));
-    File.Copy(Environment.ProcessPath, SvcPipe.Exe, true);
+    for (int i = 0; ; i++) {   // Windows says "stopped" a moment before the service's process, and its helper, are gone
+      try { File.Copy(Environment.ProcessPath, SvcPipe.Exe, true); break; }
+      catch (Exception e) when (i < 20 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(500); }
+    }
+    string runtime = Path.Combine(SvcDir, "runtime"); try { Directory.Delete(runtime, true); } catch { }   // what an older version unpacked
     Tool("icacls.exe", SvcDir, "/setowner", "*S-1-5-32-544", "/T", "/Q");
     string bin = "\"" + SvcPipe.Exe + "\" --service";
     if (old == null) Tool("sc.exe", "create", SvcPipe.Name, "binPath=", bin, "DisplayName=", DisplayName, "start=", "auto");
     else Tool("sc.exe", "config", SvcPipe.Name, "binPath=", bin);   // DeskGlide 5's service ran DeskGlideService.exe
+    // DeskGlide.exe unpacks its DLLs before it runs: for the service into its own protected folder, not SYSTEM's temp folder,
+    // where on older Windows 10 any user can put files. The helper inherits this.
+    using (var rk = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + SvcPipe.Name, true))
+      rk.SetValue("Environment", new[] { "DOTNET_BUNDLE_EXTRACT_BASE_DIR=" + runtime }, RegistryValueKind.MultiString);
     Tool("sc.exe", "description", SvcPipe.Name, Description);
     Tool("sc.exe", "failure", SvcPipe.Name, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/60000");
     using (var s = Find()) s.Start();
@@ -85,6 +93,30 @@ public static class AdminClient {
     while (SvcPipe.Call(SvcPipe.Name, "status", 1000, true) == null && (DateTime.UtcNow - t0).TotalSeconds < 15) Thread.Sleep(300);
     if (SvcPipe.Call(SvcPipe.Name, "status", 1000, true) == null) throw new InvalidOperationException("The service doesn't answer. Its log: " + Path.Combine(SvcStore.Dir, "service.log"));
     Console.WriteLine("The service is running.");
+  }
+
+  // The setup's half of the exchange (AppCore.AdminPairing is the other): the hash of its public key, the first answer, then
+  // the key itself until the other PC says it shows the number. The service's key, or null if nobody answered.
+  internal static byte[] Exchange(UdpClient u, byte[] key, string me, string id, IPEndPoint to, int seconds, out string check) {
+    check = null; u.Client.ReceiveTimeout = 500;
+    using var p = new SvcPair(); byte[] mine = p.Pub;
+    JsonObject Ask(string adm, string field, byte[] v, string want, int secs) {   // sent every 2 s until the wanted reply comes
+      byte[] b = Encoding.UTF8.GetBytes(Dg.Seal(key, new JsonObject { ["n"] = me, ["adm"] = adm, ["id"] = id, [field] = Convert.ToBase64String(v) }.ToJsonString()));
+      for (var end = DateTime.UtcNow.AddSeconds(secs); DateTime.UtcNow < end;) {
+        u.Send(b, b.Length, to);
+        for (var until = DateTime.UtcNow.AddSeconds(2); DateTime.UtcNow < until;) {
+          var ep = new IPEndPoint(IPAddress.Any, 0); byte[] raw;
+          try { raw = u.Receive(ref ep); } catch { continue; }
+          string json = Dg.Open(key, Encoding.UTF8.GetString(raw)); if (json == null) continue;
+          if (JsonNode.Parse(json) is JsonObject m && Ps.Str(m["adm"]) == want && Ps.Str(m["id"]) == id) return m;
+        }
+      }
+      return null;
+    }
+    var a = Ask("commit", "c", SvcPair.Commit(mine), "answer", seconds); if (a == null) return null;
+    byte[] theirs; try { theirs = Convert.FromBase64String(Ps.Str(a["pub"])); } catch { return null; }
+    byte[] k = p.Finish(mine, theirs, theirs, out check);   // the first answer counts: the key is fixed before ours is known
+    return k != null && Ask("reveal", "pub", mine, "shown", 20) != null ? k : null;
   }
 
   // The service's own key: an ECDH exchange with the other PC under the pairing key, confirmed by the user comparing a number
@@ -95,24 +127,10 @@ public static class AdminClient {
     if (!System.Text.RegularExpressions.Regex.IsMatch(peer, "^[A-Za-z0-9._-]{1,63}$")) throw new ArgumentException("bad PC name " + peer);
     byte[] k = null; string chk = null, id = Dg.Hex(Dg.Random(8));
     var to = new IPEndPoint(ip, o.PeerPort);
-    using (var p = new SvcPair()) using (var u = new UdpClient(0)) {
-      byte[] mine = p.Pub; u.Client.ReceiveTimeout = 500;
-      byte[] offer = Encoding.UTF8.GetBytes(Dg.Seal(key, new JsonObject { ["n"] = o.Name, ["adm"] = "offer", ["id"] = id, ["pub"] = Convert.ToBase64String(mine) }.ToJsonString()));
-      Console.WriteLine("Pairing with " + peer + " (" + ip + "). DeskGlide 5.2 or newer must be running there...");
-      var t0 = DateTime.UtcNow;
-      while (k == null && (DateTime.UtcNow - t0).TotalSeconds < 120) {
-        u.Send(offer, offer.Length, to);
-        var until = DateTime.UtcNow.AddSeconds(2);
-        while (k == null && DateTime.UtcNow < until) {
-          var ep = new IPEndPoint(IPAddress.Any, 0); byte[] raw;
-          try { raw = u.Receive(ref ep); } catch { continue; }
-          string json = Dg.Open(key, Encoding.UTF8.GetString(raw)); if (json == null) continue;
-          if (JsonNode.Parse(json) is not JsonObject m || Ps.Str(m["adm"]) != "answer" || Ps.Str(m["id"]) != id) continue;
-          byte[] theirs; try { theirs = Convert.FromBase64String(Ps.Str(m["pub"])); } catch { continue; }
-          k = p.Finish(mine, theirs, theirs, out chk);
-        }
-      }
-      if (k == null) throw new InvalidOperationException(peer + " didn't answer. Check that DeskGlide 5.2 or newer runs there, then turn admin control on again.");
+    using (var u = new UdpClient(0)) {
+      Console.WriteLine("Pairing with " + peer + " (" + ip + "). This version of DeskGlide, or a newer one, must be running there...");
+      k = Exchange(u, key, o.Name, id, to, 120, out chk);
+      if (k == null) throw new InvalidOperationException(peer + " didn't answer. Install this version of DeskGlide there too and keep it running, then turn admin control on again.");
       Console.WriteLine(); Say("      " + chk, ConsoleColor.Cyan); Console.WriteLine();
       if (!Yes(Ask("DeskGlide on " + peer + " shows a number now. Is it " + chk + "? Type y and press Enter if it is")))
         throw new InvalidOperationException("Not paired: the numbers must match. If they didn't, a program on this PC or your network may be in between.");

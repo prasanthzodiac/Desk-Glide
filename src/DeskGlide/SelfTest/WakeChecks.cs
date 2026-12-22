@@ -65,6 +65,7 @@ public static partial class SelfTest {
     // monitor, microphone, files, admin control and updates going wrong
     c.Monitor = false; h = Rules.Health("PC-A", c, s, true, true, now);
     Check(R(h, "Monitor").Color == "warn" && R(h, "Monitor").Fix == "monitor", "health: monitor follows mouse off: turn-on fix");
+    c.Paused = true; Check(R(Rules.Health("PC-A", c, s, true, true, now), "Monitor").Text == "Paused", "health: paused, so the monitor row doesn't say it follows"); c.Paused = false;
     c.Monitor = true; s.Ddc = false; Check(R(Rules.Health("PC-A", c, s, true, true, now), "Monitor").Color == "bad", "health: DDC/CI not answering");
     s.Ddc = true; s.PeerInput = 0; Check(R(Rules.Health("PC-A", c, s, true, true, now), "Monitor").Color == "warn", "health: the other PC's input unknown");
     s.PeerInput = 17; c.Hp = "PC-B"; c.Mic = "follow"; h = Rules.Health("PC-A", c, s, true, true, now);

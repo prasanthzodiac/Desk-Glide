@@ -41,6 +41,8 @@ public class Config {
   public bool HpAuto = true;                          // DeskGlide 6: headphones plugged in here take "Headphones are plugged into" (this PC only, not synced)
   public string PeerMac = "";                        // DeskGlide 6: the other PC's MAC address, for Wake-on-LAN
   public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
+  public long PeerT;                                  // DeskGlide 6: the newest timestamp seen from the other PC (Rules.Fresh)
+  public bool WasBad { get; private set; }            // Load couldn't read the file: it is now config.json.bad, these are the defaults (a property: not saved)
   public JsonObject Extra = new();   // unknown properties, kept as they were
 
   static readonly FieldInfo[] Props = Array.FindAll(typeof(Config).GetFields(), f => f.Name != nameof(Extra));
@@ -51,7 +53,8 @@ public class Config {
     var c = new Config { Link = !File.Exists(path) };
     JsonNode headphones = null; bool hadHeadphones = false;
     if (File.Exists(path)) {
-      var o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException(path + " isn't a JSON object");
+      JsonObject o = null; try { o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; } catch (JsonException) { }
+      if (o == null) { File.Move(path, path + ".bad", true); return new Config { Link = true, WasBad = true }; }   // damaged (a power cut, an edit): start, don't crash at every start
       foreach (var kv in o) {
         var f = Find(kv.Key);
         if (f != null) f.SetValue(c, f.Name == nameof(DualPath) && kv.Value == null ? true : From(f.FieldType, kv.Value));   // dualPath: null counts as on ($C.dualPath -ne $false)
@@ -96,7 +99,9 @@ public class Config {
     // UTF-8 with a BOM, as PowerShell 5.1's Set-Content -Encoding UTF8: DeskGlide 5.x reads it back correctly
     // relaxed escaping: a local file, not HTML, so "Ctrl+Alt+Right" stays readable instead of "Ctrl+Alt..."
     var opt = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-    File.WriteAllText(path + ".tmp", o.ToJsonString(opt), new UTF8Encoding(true));
+    using (var f = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write)) {
+      f.Write(new UTF8Encoding(true).GetPreamble()); f.Write(Encoding.UTF8.GetBytes(o.ToJsonString(opt))); f.Flush(true);   // on the disk before the rename: a power cut leaves the old file or the new one
+    }
     File.Move(path + ".tmp", path, true);
   }
 

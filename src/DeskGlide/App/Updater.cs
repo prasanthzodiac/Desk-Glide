@@ -28,7 +28,7 @@ public partial class AppCore {
     }
     if (j.Status != "ok") { S.Upd = null; S.UpdMsg = "The update didn't download: " + Unerror(j.Status); Say(S.UpdMsg, "error"); return; }
     // downloaded, SHA256 checked and extracted: swap it in, start it and quit
-    string err = Swap(u.Dir, AppContext.BaseDirectory);
+    string err = Swap(u.Dir, Install.ExeDir);
     if (err != null) { S.Upd = null; S.UpdMsg = "The update didn't install: " + err; Say(S.UpdMsg, "error"); return; }
     Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--wait " + Environment.ProcessId + " --show-window") { UseShellExecute = false })?.Dispose();
     Say("Installing DeskGlide " + S.Newer.Ver + "; it restarts in a moment.");
@@ -37,7 +37,7 @@ public partial class AppCore {
 
   public void StartUpdate() {   // the link under the list of pages
     var n = S.Newer; if (n == null || S.Upd != null) return;
-    if (!Install.SamePath(AppContext.BaseDirectory, Install.AppDir(O.DataDir))) { Open(n.Page); return; }   // not the installed copy: show the release page, --install does the rest
+    if (!Install.SamePath(Install.ExeDir, Install.AppDir(O.DataDir))) { Open(n.Page); return; }   // not the installed copy: show the release page, --install does the rest
     string dir = Path.Combine(O.DataDir, "update", System.Text.RegularExpressions.Regex.Replace(n.Ver, @"[^\w.-]", ""));
     Directory.CreateDirectory(Path.GetDirectoryName(dir));
     S.UpdMsg = ""; S.Upd = new UpdateJob { Stage = "get", Dir = dir, Job = Job.Start(n.Url, dir + ".zip", n.Sha, dir) };

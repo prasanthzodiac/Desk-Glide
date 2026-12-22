@@ -5,11 +5,11 @@ namespace DeskGlide;
 // stays at 20 ms; on a busy Wi-Fi or a phone hotspot it grows until the sound is smooth.
 public class JitterBuf {
   public const int Min = 2, Max = 12;
-  public int Target = Min, Gaps; int starvedAt = -1, calmAt = Environment.TickCount;
-  public void Starved(int now) { if (starvedAt < 0) starvedAt = now; }
+  public int Target = Min, Gaps; int? starvedAt; int calmAt = Environment.TickCount;
+  public void Starved(int now) { starvedAt ??= now; }
   public void Resumed(int now) {
-    if (starvedAt >= 0 && now - starvedAt < 300) { Gaps++; Target = Math.Min(Max, Target + 2); calmAt = now; }
-    starvedAt = -1;
+    if (now - starvedAt < 300) { Gaps++; Target = Math.Min(Max, Target + 2); calmAt = now; }
+    starvedAt = null;
   }
   public void Tick(int now) { if (Target > Min && now - calmAt > 30000) { Target--; calmAt = now; } }
 }

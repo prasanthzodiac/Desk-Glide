@@ -18,6 +18,7 @@ public static class HelperMain {
         else Log("ignored a bad frame from the service");
       }
     } catch (Exception e) { Log("helper: " + e.Message); }
+    q.CompleteAdding(); inj?.Join(1500);   // the key releases sent last are injected too
     return 0;   // the service closed the pipe: it stopped, so the helper stops too
   }
   static void Send(byte[] f) { lock (outGate) { try { outS.Write(f, 0, f.Length); outS.Flush(); } catch { } } }
@@ -25,7 +26,7 @@ public static class HelperMain {
 
   // Every 100 ms: which desktop has the input? A new one gets a fresh thread (SetThreadDesktop fails for a thread that has
   // used another desktop's windows), and the old thread ends.
-  static volatile string cur;
+  static volatile string cur; static volatile Thread inj;   // the thread injecting now
   static void Desktops() {
     while (true) {
       IntPtr h = OpenInputDesktop(0, false, 0x10000000);   // GENERIC_ALL
@@ -33,7 +34,7 @@ public static class HelperMain {
         string name = DeskName(h);
         if (name != null && name != cur) {
           cur = name; int my = ++gen; IntPtr desk = h; string nm = name;
-          var t = new Thread(() => Inject(desk, my, nm)); t.IsBackground = true; t.Start();
+          var t = new Thread(() => Inject(desk, my, nm)); t.IsBackground = true; inj = t; t.Start();
         } else CloseDesktop(h);
       }
       Thread.Sleep(100);
@@ -48,7 +49,7 @@ public static class HelperMain {
       while (gen == my) {
         if (Environment.TickCount - monAt >= 1000) { monAt = Environment.TickCount; string m = Report(sent); if (m != null) sent = m; }
         KeyValuePair<byte, int[]> c;
-        if (!q.TryTake(out c, 50)) continue;
+        if (!q.TryTake(out c, 50)) { if (q.IsCompleted) return; continue; }
         // ponytail: an event taken just as the desktop switches goes to the old one; one event at a UAC prompt or lock
         Do(c.Key, c.Value);
       }
@@ -73,7 +74,7 @@ public static class HelperMain {
     }
     if (SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT))) != 1) Fail();
   }
-  static void Fail() { if (Environment.TickCount - errAt > 5000) { errAt = Environment.TickCount; Log("Windows refused the input (error " + Marshal.GetLastWin32Error() + ")"); } }
+  static void Fail() { if (Environment.TickCount64 - errAt > 5000) { errAt = Environment.TickCount64; Log("Windows refused the input (error " + Marshal.GetLastWin32Error() + ")"); } }
   public static int Norm(int v, int origin, int size) { return size <= 1 ? 0 : (int)Math.Min(65535, ((long)(v - origin) * 65536 + 32768) / size); }   // as Geo.Norm
   static string DeskName(IntPtr h) {
     var b = new byte[512]; int n; if (!GetUserObjectInformation(h, 2, b, b.Length, out n)) return null;   // UOI_NAME

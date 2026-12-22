@@ -55,8 +55,9 @@ public class Link {
   readonly AutoResetEvent wake = new AutoResetEvent(false);
   readonly ManualResetEvent winReady = new ManualResetEvent(false);
   readonly Random rnd = new Random();
-  Socket sock; int peerPort; volatile bool running, kick, lockEvt, endPending, panic; Thread net, pump, msgs; Win win; IntPtr rawBuf;
+  Socket sock; int peerPort; volatile bool running, kick, lockEvt, endPending, panic, peerEnded; Thread net, pump, msgs; Win win; IntPtr rawBuf;
   byte[] myNonce = Dg.Random(8), peerNonce, sessKey, helloKey, helloKeyFor; long lastHelloT; volatile string peerName = "the other PC";
+  readonly HashSet<long> used = new HashSet<long>();   // the other PC's nonces already paired with myNonce: see Hello
   Conn conn = new Conn(); Reliable rel = new Reliable(); LossMeter loss = new LossMeter(); RttEst est = new RttEst();
   uint hbSeq, mSeq, rxMSeq, rxHb, peerT, peerTAt, flushedUs;
   volatile Mon[] local = new Mon[0], remote; bool fixedMons; long monsAt = -100000, uipiAt, deskAt, errAt = -100000, lockedAt = -100000;
@@ -130,6 +131,7 @@ public class Link {
         if (kick) { kick = false; ifFor = null; addrsAt = -100000; Kick("the network changed"); }
         if (endPending) { endPending = false; EndControl(peerName + " started a new session"); }
         if (panic) { panic = false; if (Active) Return(-1, true, "panic key"); else { if (Controlled) EndControl("panic key"); ReleaseLocal(); } }
+        if (peerEnded) { peerEnded = false; Return(-1, true, peerName + " ended it"); }
         if (lockEvt) { lockEvt = false; if (Active) Return(-1, true, "this PC locked"); if (LockSync && Up && Ms - lockedAt > 3000) { Rel(new[] { (byte)'X' }); Note("this PC locked: locking " + peerName + " too"); } }
         Ev e; while (evq.TryDequeue(out e)) Process(e);
         if (dirty && Us - flushedUs >= 1000) Flush();   // at most one mouse packet per millisecond
@@ -194,12 +196,15 @@ public class Link {
   void Kick(string why) { bool down; lock (gate) { conn.Kick(Ms); down = !conn.Up; } if (down && Key != null) Note("reconnecting: " + why); }
   void NewSession(string why) {   // a fresh nonce makes both PCs start a new session: no stale keys survive
     bool was = Up; EndControl("connection lost: " + why);
-    lock (gate) { myNonce = Dg.Random(8); peerNonce = null; sessKey = null; rel = new Reliable(); conn = new Conn(); conn.Kick(Ms); Up = false; rxMSeq = 0; rxHb = 0; est = new RttEst(); loss = new LossMeter(); }
+    lock (gate) { myNonce = Dg.Random(8); used.Clear(); peerNonce = null; sessKey = null; rel = new Reliable(); conn = new Conn(); conn.Kick(Ms); Up = false; rxMSeq = 0; rxHb = 0; est = new RttEst(); loss = new LossMeter(); }
     if (was) Note("lost " + peerName + ": " + why);
   }
   void EndControl(string why) {   // leave or loss: control comes back here, everything held is released on this side
     if (Active) Return(-1, true, why);   // the 'L' waits in the stream if the link is down: a resumed session ends control there too
-    if (Controlled) { Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC (" + why + ")"); }   // first: a drag here sees control gone, not a drop
+    if (Controlled) {
+      Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC (" + why + ")");   // first: a drag here sees control gone, not a drop
+      Rel(new[] { (byte)'L' });   // tell the keyboard PC, or it goes on sending everything typed there to nobody
+    }
   }
   // The sender stays awake while input goes to the other PC (Awake). GetLastInputInfo and the low-level hooks: not measured
   // here (that needs a swallowing hook on a live desktop); Synergy-style servers are known to fall asleep while their input is
@@ -256,6 +261,7 @@ public class Link {
   void Enter(double f, int x, int y) {
     int ex, ey; Geo.Entry(remote, Geo.Opp(Dir), f, out ex, out ey);
     mx = ex + 0.5; my = ey + 0.5; localDpi = Geo.DpiAt(local, x, y); relMode = Game && remoteGame; co = new Coalescer(); dirty = false; hn = 0;
+    for (int vk = 8; vk < 255; vk++) phys[vk] = Down(vk);
     mods = 0; for (int b = 0; b < 8; b++) { int vk = KeyMap.Vk[b]; phys[vk] = Down(vk); if (phys[vk]) mods |= 1 << b; }   // held while crossing: the first key carries them
     long now = Ms; dragUp = false; Active = true; fwdAt = now; hwKb = new HookWatch(RawKb, HookKb, now); hwMs = new HookWatch(RawMs, HookMs, now); Hooks(true);
     var d = new byte[9]; d[0] = (byte)'E'; Put(d, 1, (uint)ex); Put(d, 5, (uint)ey); Rel(d);
@@ -272,6 +278,8 @@ public class Link {
   void ReleaseLocal() {   // keys and buttons Windows here still thinks are down, though they were let go while the other PC had them
     if (NoInject) return;
     for (int b = 0; b < 8; b++) { int vk = KeyMap.Vk[b]; if (!phys[vk] && Down(vk)) SendKey(KeyMap.Sc[b], KeyMap.Ext[b], 0, true); }
+    for (int vk = 8; vk < 255; vk++)   // the other keys (not Shift, Ctrl, Alt and Win again, under any of their names)
+      if ((vk < 0x10 || vk > 0x12) && Array.IndexOf(KeyMap.Vk, vk) < 0 && !phys[vk] && Down(vk)) SendKey(0, false, vk, true);
     for (int b = 0; b < 5; b++) if (!phys[BtnVk[b]] && Down(BtnVk[b])) SendMouse(0, 0, b == 3 ? 1u : b == 4 ? 2u : 0u, BtnUp[b]);
   }
   bool Down(int vk) { return NoInject ? phys[vk] : (GetAsyncKeyState(vk) & 0x8000) != 0; }
@@ -415,7 +423,8 @@ public class Link {
     for (int i = 0; i < 8; i++) if (p[4 + i] != pn[i]) return;   // not this session's nonce: dropped before any crypto
     byte[] b = LinkProto.Open(sk, p, n, out ver, out kind, out nonce);
     if (b == null || ver != LinkProto.Version || kind != 1 || !Same(nonce, pn)) return;
-    if (!src.Equals(Peer) && !src.Equals(Peer2)) { Note(peerName + " is now at " + src); Peer = src; }
+    // it moved to another address: only a heartbeat newer than the last one says so, not a recorded packet sent again
+    if (!src.Equals(Peer) && !src.Equals(Peer2) && b.Length >= 9 && b[0] == 'H' && (rxHb == 0 || (int)(U(b, 5) - rxHb) > 0)) { Note(peerName + " is now at " + src); Peer = src; }
     Session(b);
   }
   void Hello(byte[] h, byte[] nonce, IPAddress src) {
@@ -425,6 +434,9 @@ public class Link {
     lock (gate) {
       if (!Same(nonce, peerNonce)) {   // the other PC (re)started its session
         if (conn.Up && t <= lastHelloT) return;   // an old hello played back
+        // a nonce from before with this same nonce of ours would bring that session's key back, and its recorded packets (keys
+        // typed) with it. A real PC never goes back to one; a new nonce here (NewSession) starts the list again.
+        if (Same(nonce, myNonce) || !used.Add(BitConverter.ToInt64(nonce, 0))) return;
         if (conn.Up || Active || Controlled) { endPending = true; wake.Set(); }
         peerNonce = nonce; lastHelloT = t; sessKey = Dg.SessionKey(Key, "link", Order(myNonce, nonce)); rel = new Reliable(); rxMSeq = 0; rxHb = 0;
         conn = new Conn(); conn.LastRx = Ms; Up = false; est = new RttEst(); loss = new LossMeter();
@@ -490,7 +502,7 @@ public class Link {
   void Deliver(byte[] d) {
     switch ((char)d[0]) {
       case 'E': if (d.Length < 9) return; LeftUp = false; Controlled = true; rxRel = false; rxFresh = true; lastX = int.MinValue; InjMove(I(d, 1), I(d, 5)); Note(peerName + " controls this PC"); break;
-      case 'L': if (Controlled) { Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC"); } break;
+      case 'L': if (Controlled) { Controlled = false; ReleaseAll(); Note(peerName + " no longer controls this PC"); } else if (Active) { peerEnded = true; wake.Set(); } break;
       case 'K': if (Controlled && d.Length >= 5) KeyIn(d[1], d[2], d[3], d[4]); break;
       case 'B': if (Controlled && d.Length >= 12) { if (d[1] == 0 && d[2] == 0) LeftUp = true; if (d[3] == 0) InjMove(I(d, 4), I(d, 8)); InjButton(d[1], d[2] != 0, d[3] == 0); } break;
       case 'W': if (Controlled && d.Length >= 4) InjWheel(d[1] != 0, BitConverter.ToInt16(d, 2)); break;
@@ -503,6 +515,7 @@ public class Link {
     // Ctrl+Alt+Del always stays on the PC it's pressed on, so Ctrl+Alt+End (as in Remote Desktop) means it here; only the service can press it
     if (Sas != null && sc == 0x4F && (fl & 2) != 0 && (want & 0x0C) != 0 && (want & 0x30) != 0) { if ((fl & 1) == 0) Sas(); return; }
     lock (injGate) {
+      if (!Controlled) return;   // control ended (panic key) between Deliver and here: everything is released already
       foreach (int c in KeyMap.Reconcile(want, HaveMods())) { int b = c & 0xFF; SendKey(KeyMap.Sc[b], KeyMap.Ext[b], KeyMap.Vk[b], (c & 0x100) == 0); }
       SendKey(sc, (fl & 2) != 0, vk, (fl & 1) != 0);
     }
@@ -540,6 +553,7 @@ public class Link {
   void InjButton(int b, bool down, bool here) {   // here: at the pointer's last position, in the same input (the click lands where it is drawn)
     if (b > 4) return;
     lock (injGate) {
+      if (down && !Controlled) return;   // as in KeyIn
       held.Button(b, down);
       if (NoInject) { Would("button " + b + (down ? " down" : " up")); return; }
       uint data = b == 3 ? 1u : b == 4 ? 2u : 0u, fl = down ? BtnDown[b] : BtnUp[b];   // X buttons: XBUTTON1 / XBUTTON2
