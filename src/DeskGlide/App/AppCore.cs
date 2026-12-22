@@ -234,7 +234,6 @@ public class AppOptions {
   public string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskGlide");   // the installed app
   public string Name = Environment.MachineName;
   public string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\DeskGlide");   // where files from the other PC are saved
-  public string Logo;                                                // build: the MSIX package's logos into this folder, then quit
   public string Theme, Shot;                                        // for the window: 'light' or 'dark'; a screenshot to this .png, then quit
   public int Wait;                                                  // a process to wait for first (the copy that just installed an update)
 

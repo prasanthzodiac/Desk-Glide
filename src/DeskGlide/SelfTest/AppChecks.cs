@@ -211,6 +211,7 @@ public static partial class SelfTest {
       && (string)arp["DisplayVersion"] == "6.0.0" && (string)arp["InstallLocation"] == @"C:\Users\u\AppData\Local\DeskGlide\app" && (int)arp["NoModify"] == 1, "Settings > Apps entry: uninstall commands quoted, version, folder");
     Check(!Install.Packaged, "a plain exe isn't taken for the Store's MSIX package (own updater and Startup shortcut stay)");
     Check(AppOptions.Parse(new[] { "--install", "--silent" }).Silent && AppOptions.Parse(new[] { "/install", "/silent" }).Silent, "--silent and /silent for the Microsoft Store");
+    using (var br = Dg.Brand()) using (var bmp = new Bitmap(br)) Check(bmp.Width == 256 && bmp.GetPixel(0, 0).A == 0 && bmp.GetPixel(120, 120).R > 240, "logo in the exe: a D on nothing, the white pointer in the middle");
     using (var bmp = Dg.DrawIcon(16, 1)) Check(bmp.GetPixel(4, 7).R < 60 && bmp.GetPixel(11, 7).R > 100, "icon: this PC half highlighted");
     using (var bmp = Dg.DrawIcon(16, 2)) Check(bmp.GetPixel(4, 7).R > 100 && bmp.GetPixel(11, 7).R < 60, "icon: other PC half highlighted");
   }

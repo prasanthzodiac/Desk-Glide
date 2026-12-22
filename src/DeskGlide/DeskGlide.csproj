@@ -23,6 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\build\logo\deskglide-256.png" LogicalName="logo.png" />
     <!-- the admin control service (DeskGlide.exe, service mode) -->
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.*" />
     <!-- Opus for sound and microphone: pure managed (MIT), no native DLL -->

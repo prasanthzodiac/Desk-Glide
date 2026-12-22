@@ -35,20 +35,8 @@ public static class Dg {
   public static byte[] IconPng(int size, int state) {
     using (var b = DrawIcon(size, state)) using (var ms = new MemoryStream()) { b.Save(ms, ImageFormat.Png); return ms.ToArray(); }
   }
-  // .ico with PNG frames (Windows Vista and later read these)
-  public static void SaveIco(string path, int state, int[] sizes) {
-    var pngs = new List<byte[]>(); foreach (int z in sizes) pngs.Add(IconPng(z, state));
-    using (var w = new BinaryWriter(File.Create(path))) {
-      w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
-      int off = 6 + 16 * sizes.Length;
-      for (int i = 0; i < sizes.Length; i++) {
-        byte z = (byte)(sizes[i] >= 256 ? 0 : sizes[i]);
-        w.Write(z); w.Write(z); w.Write((short)0); w.Write((short)1); w.Write((short)32);
-        w.Write(pngs[i].Length); w.Write(off); off += pngs[i].Length;
-      }
-      foreach (var p in pngs) w.Write(p);
-    }
-  }
+  // DeskGlide's logo, 256 px (build/logo/deskglide.svg). DrawIcon above is the status icon: which PC is on the monitor.
+  public static Stream Brand() { return typeof(Dg).Assembly.GetManifestResourceStream("logo.png"); }
 
   // ---------- window helpers ----------
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);

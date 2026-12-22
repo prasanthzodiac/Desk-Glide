@@ -38,7 +38,7 @@ public partial class MainWindow : Window {
     System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);   // typing works under the WinForms message loop
     new WindowInteropHelper(this).EnsureHandle();
     logos = Enumerable.Range(0, 4).Select(i => (BitmapSource)BitmapFrame.Create(new MemoryStream(Dg.IconPng(176, i)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)).ToArray();
-    WizLogo.Source = logos[0]; BigLogo.Source = logos[0];
+    using (var br = Dg.Brand()) WizLogo.Source = BigLogo.Source = BitmapFrame.Create(br, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
     Ver.Text = "DeskGlide " + AppCore.Version + "  -  " + core.Name + (core.O.DryRun ? "  -  dry run" : "");
     if (shot) { WindowStartupLocation = WindowStartupLocation.Manual; Left = -20000; Top = 0; if (core.S.Key != null) Height = 1500; ShowActivated = false; ShowInTaskbar = false; }   // drawn off screen, never takes focus
     Wire();
@@ -402,7 +402,7 @@ public partial class MainWindow : Window {
     using (var g = Graphics.FromImage(bmp)) {
       g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; g.SmoothingMode = SmoothingMode.AntiAlias;
       g.Clear(ColorTranslator.FromHtml(dark == true ? "#202020" : "#F3F3F3")); g.DrawImage(body, 0, bar, w, h);
-      using (var ic = Dg.DrawIcon(16, 0)) g.DrawImage(ic, 10, 8);
+      using (var br = Dg.Brand()) using (var ic = System.Drawing.Image.FromStream(br)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(ic, 10, 8, 16, 16); }
       using var fb = new SolidBrush(ColorTranslator.FromHtml(dark == true ? "#FFFFFF" : "#1B1B1B"));
       using var font = new Font("Segoe UI", 9); using var glyphs = new Font("Segoe Fluent Icons", 7.5f);
       g.DrawString("DeskGlide", font, fb, 34, 8);

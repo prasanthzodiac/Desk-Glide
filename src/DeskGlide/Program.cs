@@ -21,15 +21,6 @@ static class Program {
       try { var said = Install.Run(o); if (!o.Silent) Show(said, false); return 0; } catch (Exception e) { if (!o.Silent) Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
     }
     if (o.Shot != null) return Shot(o);
-    if (o.Logo != null) {   // build/Make-Release.ps1: the MSIX logos, drawn like the tray icon
-      Directory.CreateDirectory(o.Logo);
-      foreach (var (f, size, art) in new[] { ("Square44x44Logo.png", 44, 44), ("StoreLogo.png", 50, 50), ("Square150x150Logo.png", 150, 96) })
-        using (var b = new System.Drawing.Bitmap(size, size)) using (var icon = Dg.DrawIcon(art, 0)) {
-          using (var g = System.Drawing.Graphics.FromImage(b)) g.DrawImage(icon, (size - art) / 2, (size - art) / 2, art, art);
-          b.Save(Path.Combine(o.Logo, f), System.Drawing.Imaging.ImageFormat.Png);
-        }
-      return 0;
-    }
     return App(o);
   }
 

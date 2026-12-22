@@ -39,10 +39,9 @@ $exe = Join-Path $OutDir "$name.exe"; Copy-Item "$pub\DeskGlide.exe" $exe -Force
 $makeappx = Sdk 'makeappx.exe'
 if (-not $makeappx) { "makeappx.exe not found (Windows SDK): no MSIX" } else {
   $stage = Join-Path $OutDir "msix-$ver"; if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-  New-Item -ItemType Directory "$stage\Assets" | Out-Null
+  New-Item -ItemType Directory $stage | Out-Null
   Copy-Item "$pub\DeskGlide.exe", "$root\README.md", "$root\LICENSE" $stage
-  $p = Start-Process "$pub\DeskGlide.exe" -ArgumentList '--logo', "`"$stage\Assets`"" -Wait -PassThru
-  if ($p.ExitCode) { throw 'drawing the MSIX logos failed' }
+  Copy-Item "$PSScriptRoot\msix\Assets" $stage -Recurse   # the logos, from build\logo\deskglide.svg
   $v = [version]$ver; $v4 = "$($v.Major).$($v.Minor).$([math]::Max($v.Build, 0)).0"   # the Store wants the 4th part 0
   $m = (Get-Content -Raw "$PSScriptRoot\msix\AppxManifest.xml").Replace('$VERSION$', $v4)
   $m = $m.Replace('$NAME$', $(if ($env:DESKGLIDE_MSIX_NAME) { $env:DESKGLIDE_MSIX_NAME } else { 'DeskGlide' }))
