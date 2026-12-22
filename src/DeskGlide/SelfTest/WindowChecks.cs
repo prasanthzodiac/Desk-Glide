@@ -28,7 +28,7 @@ public static partial class SelfTest {
     var th = new Thread(() => {
       try {
         var core = new AppCore(new AppOptions { ConfigDir = dir, Name = "DESKTOP", Shot = "none" }, null);
-        core.C = new Config { Peer = "LAPTOP", Link = true, KmHost = "DESKTOP", Layout = new() { ["DESKTOP"] = "left" } }; core.S.Key = new byte[32]; core.S.WizDone = true;
+        core.C = new Config { Peer = "LAPTOP", Link = true, KmHost = "DESKTOP", Layout = new() { ["DESKTOP"] = "left" } }; core.S.Key = new byte[32]; core.C.SetupDone = true; core.C.Agreed = AppCore.Policy;
         core.Demo("me"); step = "new window";
         var w = new MainWindow(core, false, true); step = "show"; w.ShowWindow(); step = "shown";
         T Get<T>(string n) where T : class { return (T)w.FindName(n); }
@@ -61,6 +61,13 @@ public static partial class SelfTest {
           var open = pages.Where(x => Get<StackPanel>("P" + x).Visibility == Visibility.Visible).ToArray();
           if (open.Length != 1 || open[0] != n) bad.Add(n + " opens " + string.Join("+", open));
         }
+        // a new user: nothing runs and the guide goes no further before "Agree and continue"
+        step = "consent"; core.C.Agreed = 0; w.ShowWizard(5);
+        if (Get<FrameworkElement>("WAgree").Visibility != Visibility.Visible || Get<FrameworkElement>("W4").Visibility == Visibility.Visible) bad.Add("the guide passes the privacy page without agreeing");
+        core.C.Agreed = AppCore.Policy; w.ShowWizard(5);
+        if (Get<FrameworkElement>("WAgree").Visibility == Visibility.Visible) bad.Add("the guide stays on the privacy page after agreeing");
+        var fresh = new AppCore(new AppOptions { ConfigDir = Path.Combine(dir, "new"), Name = "DESKTOP", Shot = "none" }, null); fresh.Start(); fresh.Tick();
+        if (!fresh.Waiting || !fresh.NeedsSetup || fresh.udp != null || fresh.S.Link != null || fresh.S.MsgWin != null) bad.Add("something runs before the user agrees");
         step = "hide"; w.Hide();
       } catch (Exception e) { fail = e.ToString(); }
       step += ", shutdown"; System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); step += ", ended";

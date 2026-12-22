@@ -102,6 +102,9 @@ public static partial class SelfTest {
     plan = Rules.SwitchPlan(mons, new string[0], Ps.Map(), 17);
     Check(plan.Count == 3 && plan.All(p => p.To == 17), "plan: DeskGlide 3 peer switches every monitor to its input");
     Check(Rules.SwitchPlan(mons, new string[0], Ps.Map(), 0).Count == 0, "plan: nothing known, nothing switched");
+    plan = Rules.SwitchPlan(mons, new string[0], Ps.IntMap(JsonNode.Parse("{\"MSI4CE8\":17}")), 17);
+    Check(plan.Count == 1 && plan[0].Id == "MSI4CE8", "plan: monitors only this PC uses stay on it");
+    Check(Rules.SwitchPlan(mons, new string[0], Ps.IntMap(JsonNode.Parse("{\"MSI4CE9\":17}")), 17).Count == 3, "plan: the other PC sees the monitor under another id: its one input");
     Check(Ps.IntMap(null).Count == 0 && Ps.IntMap(JsonNode.Parse("{\"a\":\"5\"}"))["a"] == 5, "to-hash");
 
     // connection quality in the window, Wi-Fi power saving from powercfg
@@ -201,6 +204,10 @@ public static partial class SelfTest {
   // install: where the app goes and its shortcuts (DeskGlide.exe --install itself stops running copies and makes real
   // shortcuts, so it isn't run here); the icon
   static void InstallChecks() {
+    var noon = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc); Check(!Rules.ClockBack(DateTime.MinValue, noon) && !Rules.ClockBack(noon, noon.AddSeconds(-1)) && Rules.ClockBack(noon, noon.AddHours(-1)), "clock set back noticed, the first tick is fine");
+    string own = Path.Combine(Tmp, "settings", "DeskGlide"), other = Path.Combine(Tmp, "settings", "Other"); foreach (string d in new[] { own, other }) { Directory.CreateDirectory(d); File.WriteAllText(Path.Combine(d, "config.json"), "{}"); }
+    Install.RemoveSettings(own + "\\"); Install.RemoveSettings(other); Check(!Directory.Exists(own) && Directory.Exists(other), "uninstall: settings removed when asked, never another folder");
+    Check(Rules.InstallVerb(null, "6.0.0") == "Install" && Rules.InstallVerb("5.3.6", "6.0.0") == "Update" && Rules.InstallVerb("6.0.0", "6.0.0") == "Reinstall" && Rules.InstallVerb("6.10.0", "6.9.0") == "Install", "installer: install, update, reinstall");
     string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), dd = new AppOptions().DataDir;   // run inside the Store package: the package's own folder
     Check(Install.Packaged ? dd.StartsWith(Path.Combine(la, "Packages")) && dd.EndsWith(@"LocalCache\Local\DeskGlide") : Install.AppDir(dd) == Path.Combine(la, "DeskGlide", "app"), "app folder");
     Check(Install.AppLnks.Length == 2 && Install.AppLnks.All(l => l.EndsWith(@"\DeskGlide.lnk", StringComparison.OrdinalIgnoreCase)), "app shortcuts: Start menu and Desktop");
@@ -321,10 +328,10 @@ public static partial class SelfTest {
     // deleting the exe after an uninstall: only once it is no longer in use
     string gone = Path.Combine(dir, "removed & x.exe"); File.WriteAllText(gone, "x");
     using (new FileStream(gone, FileMode.Open, FileAccess.Read, FileShare.Read)) {
-      Process.Start(new ProcessStartInfo("cmd.exe", Install.RemoveLater(gone)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
+      Process.Start(new ProcessStartInfo("cmd.exe", Install.RemoveLater(gone, Install.ExeDir)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
       Thread.Sleep(3000); Check(File.Exists(gone), "uninstall: a file still in use stays");
     }
     Check(Until(() => !File.Exists(gone), 8000), "uninstall: deleted once it is free");
-    Check(File.Exists(Path.Combine(Install.ExeDir, "DeskGlide.exe")), "the folder updates go to is the one with the exe");
+    Check(File.Exists(Path.Combine(Install.ExeDir, Path.GetFileName(Environment.ProcessPath))), "the folder updates go to is the one with the exe");
   }
 }

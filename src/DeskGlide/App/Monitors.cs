@@ -12,6 +12,7 @@ public partial class AppCore {
 
   public void SwitchMonitor() {   // to the other PC; also the "Switch now" button
     AutoWake();   // it sleeps: wake it first (a monitor switched to a sleeping PC shows nothing)
+    var had = S.Mons; RefreshMonitors(); if (S.Mons.Count == 0) S.Mons = had;   // one plugged in or out since the last look
     var plan = SwitchPlan();
     if (plan.Count == 0) { S.MonMsg = "Can't switch yet: " + PeerLabel + "'s input isn't known, or no monitor is set to switch. Show " + PeerLabel + " on the monitor once."; S.MonErr = true; Say(S.MonMsg); return; }
     S.MonErr = false;
@@ -30,6 +31,16 @@ public partial class AppCore {
       S.Verify = new Verify { At = DateTime.UtcNow.AddSeconds(2), Items = done, Tries = 1, Active = S.Active };
     }
     if (bad.Count > 0) { S.MonErr = true; S.MonMsg = string.Join(", ", bad.Select(p => p.Name)) + " did not accept the switch to " + PeerLabel + "."; Say(S.MonMsg, "error"); }
+  }
+
+  // The mouse came back because the other PC went away (shut down, asleep, crashed): it can't switch the monitor back, so
+  // this PC tries. Some monitors only listen to the PC they show; those need their input button.
+  void TakeMonitors() {
+    foreach (var kv in C.Inputs) {
+      if (C.MonOff.Any(x => Ps.Eq(x, kv.Key)) || (S.PeerInputs.Count > 0 && !S.PeerInputs.ContainsKey(kv.Key))) continue;
+      if (O.DryRun) Say("dry run: would take " + kv.Key + " back to input " + kv.Value);
+      else if (Dg.SetInputOn(kv.Key, (uint)kv.Value)) Say(PeerLabel + " is gone: monitor " + kv.Key + " back to input " + kv.Value);
+    }
   }
 
   void CheckSwitch() {   // 2 s after a switch: did the monitors really change? retry once, then tell the user
@@ -64,7 +75,7 @@ public partial class AppCore {
     if (S.Mons.Count == 0) { S.MonErr = true; S.MonMsg = "Windows lists no monitor that DeskGlide can talk to."; return; }
     var lines = new List<string>();
     foreach (var m in S.Mons) {
-      int v = Dg.GetInputOf(m.Id), to = Rules.PeerInputOf(S.PeerInputs, S.PeerInput, m.Id);
+      int v = Dg.GetInputOf(m.Id), to = SwitchPlan().Find(p => p.Id == m.Id)?.To ?? 0;
       if (v < 0) { lines.Add(m.Name + " didn't answer: turn on DDC/CI in its on-screen menu."); continue; }
       string line = m.Name + " answers and shows " + Rules.InputName(v) + (C.Inputs.TryGetValue(m.Id, out int mine) && v == mine ? " (this PC)" : v == to ? " (" + peer + ")" : "") + ".";
       if (C.MonOff.Any(x => Ps.Eq(x, m.Id))) line += " It stays put when the mouse moves.";

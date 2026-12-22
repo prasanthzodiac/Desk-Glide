@@ -16,13 +16,13 @@ public class AppState {
   public long T;                                      // our last timestamp (the other PC's: Config.PeerT)
   public DateTime LastSend = DateTime.MinValue, RoleAt = DateTime.UtcNow, StatAt = DateTime.UtcNow;
   public int N, OkCtl, BadCtl;
-  public string LastErr = ""; public DateTime LastErrAt = DateTime.MinValue;
+  public string AudioErr = "", LastErr = ""; public DateTime LastErrAt = DateTime.MinValue;
   public string SavedMuted = ""; public HashSet<string> Told = new();
   public IPAddress FixedIp; public DateTime FixedSeen = DateTime.MinValue;   // the saved/typed address, resolved
   public Verify Verify; public string MonMsg = ""; public bool MonErr;
   public List<LinkDef> Links = new(); public string ConfPath = ""; public DateTime ConfTime;   // Synergy 3's layout
-  public string Code = "", MyAddrs = "", PairErr = "", AddrErr = ""; public DateTime PairStart = DateTime.UtcNow; public DateTime? UnpairAt, VolAt;
-  public int Wiz; public bool WizDone;                // the window's setup guide: its step (0 = closed), and that it was closed once
+  public string Code = "", MyAddrs = "", PairErr = "", AddrErr = ""; public int BadAt; public DateTime PairStart = DateTime.UtcNow; public DateTime? UnpairAt, VolAt;
+  public int Wiz;                                     // the window's setup guide: its step (0 = closed)
   public int IconState = 3;                           // 0 unknown, 1 mouse here, 2 mouse there, 3 paused or not paired
   public int PeerVer; public string PeerScreen = ""; public List<string> PeerCx = new();   // PeerCx: what it can do beyond 5.3 ('cx')
   public UpdateJob Upd; public NewerRelease Newer; public string UpdMsg = ""; public DateTime StartedAt = DateTime.UtcNow;

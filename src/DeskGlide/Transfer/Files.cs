@@ -46,7 +46,7 @@ public static class Files {
       byte[] first = ReadN(s, 16);
       if (Arrived(first, c)) { handed = true; return; }   // the other PC connected out to here, for a transfer this PC asked for
       ServeStream(s, first);
-    } catch (Exception e) { ServeError = e.Message; }
+    } catch { }
     finally { if (!handed) c.Close(); }
   }
   // Asked over the control channel by the other PC, whose connections in to here a firewall blocks (a company laptop's,
@@ -62,7 +62,7 @@ public static class Files {
           c.ReceiveTimeout = 15000; c.SendTimeout = 60000; var s = c.GetStream();
           s.Write(Encoding.ASCII.GetBytes(ticket), 0, 16); ServeStream(s, ReadN(s, 16));
         }
-      } catch (Exception e) { ServeError = e.Message; }
+      } catch { }
     });
     t.IsBackground = true; t.Start();
   }
@@ -119,6 +119,9 @@ public static class Files {
       if (lg == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "log", lg, ref tx);
       return;
     }
+    try { ServeFiles(s, k, id, tx); } catch (Exception e) { ServeError = e.Message; throw; }
+  }
+  static void ServeFiles(Stream s, byte[] k, string id, long tx) {
     int si = 0; long sn = 0; string want = null; string[] rq = id.StartsWith("resume:") ? id.Substring(7).Split('\t') : null;
     if (rq != null) { id = rq.Length == 4 && int.TryParse(rq[1], out si) && long.TryParse(rq[2], out sn) && si >= 0 && sn >= 0 ? rq[0] : ""; want = rq.Length == 4 ? rq[3] : ""; }
     string[] paths = OfferPaths;
@@ -176,7 +179,10 @@ public static class Files {
     });
     t.IsBackground = true; t.Start();
   }
-  sealed class Refused : IOException { public Refused(string m) : base(m) { } }   // the other PC said no: resuming won't help
+  sealed class Refused : IOException { public bool Full; public Refused(string m) : base(m) { } }   // the other PC said no, or this PC's disk did: resuming won't help
+  static bool DiskFull(IOException e) { return (e.HResult & 0xFFFF) is 39 or 112; }   // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
+  static void Here(Action a) { try { a(); } catch (IOException e) { throw new Refused(DiskFull(e) ? "this PC's disk is full" : e.Message) { Full = DiskFull(e) }; } }   // this PC's disk, not the connection
+  static long Free(string dir) { try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))).AvailableFreeSpace; } catch { return long.MaxValue; } }   // a network folder: unknown
   static volatile bool cancelled; static volatile TcpClient fetching;
   // Stops the transfer in progress (Status becomes "cancelled"); what arrived so far is deleted, a kept partial too
   public static void Cancel() { cancelled = true; var c = fetching; if (c != null) try { c.Close(); } catch {} }
@@ -200,7 +206,7 @@ public static class Files {
       for (; si < had.Count; si++) { var fi = new FileInfo(had[si].Key); long n = fi.Exists ? fi.Length : 0; if (n != had[si].Value) { sn = n < had[si].Value ? n : 0; break; } Done += n; }
       Done += sn; From = Done;
     }
-    bool resume = si > 0 || sn > 0;
+    bool resume = si > 0 || sn > 0, noRoom = false;
     try {
       using (var c = Open(host, port, ticket, 10000)) {
         fetching = c; if (cancelled) throw new IOException("cancelled");
@@ -231,17 +237,19 @@ public static class Files {
         foreach (var f in files) total += f.Value;
         Total = total;
         if (Total > limit) throw new Refused("the files are larger than the limit on the Copy files page");
+        if (Total - Done > Free(root)) throw new Refused("this PC doesn't have enough free disk space for them");
         if (sig != null) File.WriteAllText(listPath, man);   // from here on a cut keeps what arrived
         for (int i = si; i < files.Count; i++) {
           var f = files[i]; long left = f.Value;
-          Directory.CreateDirectory(Path.GetDirectoryName(f.Key));
-          using (var o = new FileStream(f.Key, i == si && sn > 0 ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write)) {
+          FileStream o = null;
+          Here(() => { Directory.CreateDirectory(Path.GetDirectoryName(f.Key)); o = new FileStream(f.Key, i == si && sn > 0 ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write, FileShare.Read, 1); });   // no buffer: a full disk shows at the write
+          using (o) {
             if (i == si && sn > 0) { o.SetLength(sn); o.Seek(sn, SeekOrigin.Begin); left -= sn; }
             while (left > 0) {
               if (cancelled) throw new IOException("cancelled");
               byte[] b = ReadFrame(s, k, 'S', rx++);
               if (b.Length == 0 || b.Length > left) throw new IOException("the transfer was cut short");
-              o.Write(b, 0, b.Length); left -= b.Length; Done += b.Length;
+              Here(() => o.Write(b, 0, b.Length)); left -= b.Length; Done += b.Length;
             }
           }
         }
@@ -251,9 +259,10 @@ public static class Files {
       foreach (var top in tops) { string src = Path.Combine(stage, top), dst = Unique(root, top); if (Directory.Exists(src)) Directory.Move(src, dst); else File.Move(src, dst); done.Add(dst); }
       Result = done.ToArray();
       CleanPartials(root, null, TimeSpan.Zero);   // a transfer completed: whatever older ones left goes
-    } finally {
+    } catch (Refused r) when (r.Full) { noRoom = true; throw; }
+    finally {
       fetching = null;
-      if (sig == null || cancelled || Result != null || !File.Exists(listPath)) Drop(stage);   // else kept, to resume
+      if (sig == null || noRoom || cancelled || Result != null || !File.Exists(listPath)) Drop(stage);   // else kept, to resume
     }
   }
   // The sender's file list ("D\t<path>", "F\t<size>\t<path>" lines): its files under stage, in order; folders created and

@@ -6,6 +6,7 @@ namespace DeskGlide;
 // downloaded folder can be moved or deleted and updates have one place to go. Shortcuts in Startup (runs it in the tray),
 // the Start menu and on the Desktop (open the window; a second start only shows the running copy's window).
 public static class Install {
+  public static string QuitName(int port) { return "Local\\DeskGlide-quit-" + port; }   // the event that asks a running copy to quit
   public static string AppDir(string dataDir) { return Path.Combine(dataDir, "app"); }
   public static string StartupLnk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DeskGlide.lnk"); } }
   public static string[] AppLnks { get { return new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.Desktop }.Select(f => Path.Combine(Environment.GetFolderPath(f), "DeskGlide.lnk")).ToArray(); } }
@@ -47,7 +48,7 @@ public static class Install {
   public static Dictionary<string, object> ArpValues(string exe, string version) {
     string q = "\"" + exe + "\"";
     return new Dictionary<string, object> {
-      ["DisplayName"] = "DeskGlide", ["DisplayVersion"] = version, ["Publisher"] = "DeskGlide", ["DisplayIcon"] = exe + ",0",
+      ["DisplayName"] = "DeskGlide", ["DisplayVersion"] = version, ["Publisher"] = "prasanthzodiac", ["DisplayIcon"] = exe + ",0",
       ["InstallLocation"] = Path.GetDirectoryName(exe), ["UninstallString"] = q + " --uninstall", ["QuietUninstallString"] = q + " --uninstall --silent",
       ["URLInfoAbout"] = "https://github.com/prasanthzodiac/Desk-Glide", ["NoModify"] = 1, ["NoRepair"] = 1,
       ["EstimatedSize"] = File.Exists(exe) ? (int)(new FileInfo(exe).Length / 1024) : 0
@@ -58,22 +59,41 @@ public static class Install {
     foreach (var v in ArpValues(exe, AppCore.Version)) k.SetValue(v.Key, v.Value);
   }
 
+  // The installed DeskGlide's version, or null
+  public static string Installed(string dataDir) {
+    if (!File.Exists(Path.Combine(AppDir(dataDir), "DeskGlide.exe"))) return null;
+    using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ArpKey); return k?.GetValue("DisplayVersion") as string;
+  }
+
   // The folder of DeskGlide.exe itself. Not AppContext.BaseDirectory: for a single-file exe that is where it unpacks, under %TEMP%.
   public static string ExeDir { get { return Path.GetDirectoryName(Environment.ProcessPath); } }
   // cmd.exe arguments: delete that file as soon as it isn't running any more (tried every 2 s, for half an hour)
-  public static string RemoveLater(string file) { return "/d /c for /l %i in (1,1,900) do (ping -n 3 127.0.0.1 >nul & del /q \"" + file + "\" & if not exist \"" + file + "\" exit)"; }
+  // Then what .NET unpacked from it under %TEMP%, unless DeskGlide was installed again meanwhile.
+  public static string RemoveLater(string file, string app) {
+    return "/d /c for /l %i in (1,1,900) do (ping -n 3 127.0.0.1 >nul & del /q \"" + file + "\" & if not exist \"" + file + "\" ((if not exist \"" + app + "\" rd /s /q \"" + Path.Combine(Path.GetTempPath(), ".net", "DeskGlide") + "\") & exit))";
+  }
+  // The installed copy, once it runs: downloads of finished updates, and what .NET unpacked from the versions before
+  public static void CleanUp(string dataDir, string unpacked) {
+    try { Directory.Delete(Path.Combine(dataDir, "update"), true); } catch { }
+    var d = new DirectoryInfo(unpacked.TrimEnd('\\')); if (!Ps.Eq(d.Parent?.Parent?.Name, ".net")) return;
+    foreach (var old in d.Parent.GetDirectories()) if (!SamePath(old.FullName, d.FullName))
+      try { string gone = old.FullName.EndsWith(".old") ? old.FullName : old.FullName + ".old"; if (gone != old.FullName) old.MoveTo(gone); Directory.Delete(gone, true); } catch { }   // one still in use can't be renamed: left whole
+  }
+
+  // Only ever DeskGlide's own folder, whatever --config-dir says
+  public static void RemoveSettings(string dir) { if (Path.GetFileName(dir.TrimEnd('\\')) == "DeskGlide") try { Directory.Delete(dir, true); } catch { } }
 
   // Returns the lines to show the user
   public static List<string> Run(AppOptions o) {
     var said = new List<string>();
     string appDir = AppDir(o.DataDir), exe = Path.Combine(appDir, "DeskGlide.exe"), self = Environment.ProcessPath;
-    StopRunning(appDir);
+    if (o.Uninstall && AdminClient.Installed) {   // admin control first, and nothing else goes without it: it would go on running with no app to turn it off
+      AdminClient.RunElevated("--service-remove", true);
+      if (AdminClient.Installed) throw new InvalidOperationException("Nothing was uninstalled. Admin control has to be removed first, and that needs an administrator's permission: uninstall again and choose Yes when Windows asks.");
+    }
+    StopRunning(o, appDir);
     AppCore.RestoreMuted(Path.Combine(o.ConfigDir, "muted.txt"));
     if (o.Uninstall) {
-      if (AdminClient.Installed) {   // admin control is installed: removing it needs Windows' permission
-        said.Add("Removing admin control (Windows asks for permission)...");
-        if (!AdminClient.RunElevated("--service-remove", true)) said.Add("Admin control stays installed: Windows' permission wasn't given.");
-      }
       SetStartup(false, exe); foreach (string l in AppLnks) File.Delete(l);
       Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(ArpKey, false);
       try { Environment.CurrentDirectory = o.DataDir; } catch { }   // not in the folder that goes
@@ -81,20 +101,24 @@ public static class Install {
         // Windows won't delete a running exe but does move it: out of the folder, and a hidden cmd deletes it once this copy has
         // quit (its message may stay open for a while). Under a name of its own, so a new install meanwhile is safe.
         string gone = Path.Combine(o.DataDir, "removed-" + Dg.Hex(Dg.Random(4)) + ".exe"); File.Move(self, gone);
-        Process.Start(new ProcessStartInfo("cmd.exe", RemoveLater(gone)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
+        Process.Start(new ProcessStartInfo("cmd.exe", RemoveLater(gone, exe)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
       } catch { }
       try { Directory.Delete(appDir, true); } catch { }
-      said.Add("DeskGlide removed. Your settings are kept in " + o.ConfigDir);
+      try { Directory.Delete(Path.Combine(o.DataDir, "update"), true); } catch { }
+      if (o.RemoveSettings) RemoveSettings(o.ConfigDir);
+      said.Add("DeskGlide removed." + (Directory.Exists(o.ConfigDir) ? " Your settings are kept in " + o.ConfigDir : " Your settings are gone too."));
       return said;
     }
     Directory.CreateDirectory(appDir);
+    // Start with Windows: as it was; on again when a paired DeskGlide comes back. A new user is asked first (AppCore.Agree)
+    bool start = File.Exists(StartupLnk); if (!start && !File.Exists(exe)) try { start = File.Exists(Path.Combine(o.ConfigDir, "config.json")) && Config.Load(Path.Combine(o.ConfigDir, "config.json"), o.Name).Key != ""; } catch { }
     if (!SamePath(Path.GetDirectoryName(self), appDir)) {
       File.Copy(self, exe, true);
       foreach (string f in Extras) { string s = Path.Combine(Path.GetDirectoryName(self), f); if (File.Exists(s)) File.Copy(s, Path.Combine(appDir, f), true); }
     }
     using (var r = typeof(Install).Assembly.GetManifestResourceStream("notices.txt")) using (var w = File.Create(Path.Combine(appDir, "THIRD-PARTY-NOTICES.txt"))) r.CopyTo(w);   // the licenses inside ask for it; the exe may have come alone
     Unblock(exe); foreach (string f in Extras) Unblock(Path.Combine(appDir, f));
-    SetStartup(true, exe); foreach (string l in AppLnks) NewLnk(l, exe, "--show-window"); Register(exe);
+    if (start) SetStartup(true, exe); NewLnk(AppLnks[0], exe, "--show-window"); if (!o.NoDesktop) NewLnk(AppLnks[1], exe, "--show-window"); else File.Delete(AppLnks[1]); Register(exe);
     // --silent (the Microsoft Store's install): no window, DeskGlide starts in the tray
     Process.Start(new ProcessStartInfo(exe, o.Silent ? "" : "--show-window") { UseShellExecute = false, WorkingDirectory = appDir })?.Dispose();
     said.Add("DeskGlide is installed in " + appDir + " and running. Its window is open, and its icon is in the taskbar tray. Open it again from the Start menu or the Desktop shortcut.");
@@ -103,15 +127,21 @@ public static class Install {
 
   // Stop running copies: DeskGlide 6 (any DeskGlide.exe of this user but the admin control service's), and DeskGlide 5 and
   // older, which ran in PowerShell (also DeskGlide 1's deskglide.ps1 / deskglide-audio.ps1).
-  static void StopRunning(string appDir) {
-    int me = Environment.ProcessId;
-    foreach (var p in Process.GetProcessesByName("DeskGlide")) using (p) {
-      try { if (p.Id != me && p.SessionId == Process.GetCurrentProcess().SessionId && !p.MainModule.FileName.StartsWith(AdminClient.SvcDir, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { }
+  // Asked first (6.0 on): it puts back the monitor it took off the desktop, releases keys and unmutes. Killed after 5 s.
+  static void StopRunning(AppOptions o, string appDir) {
+    int me = Environment.ProcessId, session = Process.GetCurrentProcess().SessionId;
+    bool asked = EventWaitHandle.TryOpenExisting(QuitName(o.Port), out var quit); if (asked) using (quit) quit.Set();
+    var until = DateTime.UtcNow.AddSeconds(asked ? 5 : 0);
+    foreach (var p in Process.GetProcesses()) using (p) {   // by the start of the name: it may run as DeskGlide-6.0.0.exe
+      try {
+        if (!p.ProcessName.StartsWith("DeskGlide", StringComparison.OrdinalIgnoreCase) || p.Id == me || p.SessionId != session || p.MainModule.FileName.StartsWith(AdminClient.SvcDir, StringComparison.OrdinalIgnoreCase)) continue;
+        if (!p.WaitForExit(Math.Max(0, (int)(until - DateTime.UtcNow).TotalMilliseconds))) p.Kill();
+      } catch { }
     }
     // ponytail: the command lines of other processes need WMI, which .NET doesn't ship; PowerShell has it, once per install
     try {
       using var ps = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-        "-NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process -Filter \\\"Name = 'powershell.exe'\\\" | ? { $_.ProcessId -ne $PID -and $_.CommandLine -like '*deskglide*.ps1*' } | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"")
+        "-NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process -Filter \\\"Name = 'powershell.exe'\\\" | ? { $_.ProcessId -ne $PID -and $_.CommandLine -match '(^|[\\\\/ ''\\x22])deskglide(-audio)?\\.ps1' } | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"")
         { UseShellExecute = false, CreateNoWindow = true });
       ps.WaitForExit(20000);
     } catch { }

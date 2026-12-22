@@ -5,7 +5,7 @@ and the [capability rules](https://learn.microsoft.com/windows/apps/package-and-
 
 `build/Make-Release.ps1` builds both kinds of Store package in `release\`:
 
-| | MSIX (`DeskGlide-<version>.msix`) | EXE (`DeskGlide-<version>.exe`) |
+| | MSIX (`DeskGlide-<version>.msix`) | EXE (`DeskGlide-Setup.exe`) |
 |---|---|---|
 | Signing | the Store signs it | you must sign it first ([signing.md](signing.md)), and the program files packed inside it too (10.2.9) |
 | Where it is hosted | uploaded to Partner Center | your own fixed HTTPS link per version |
@@ -23,10 +23,10 @@ Center the two are different kinds of product, each with its own reserved name.
 | 10.1.3 | at most 7 search terms, no other product's name | below |
 | 10.1.5, 10.2.4 | no leading people to drivers or services; needed software named first | MSIX: no service, no VB-Cable link; the second PC is the listing's first sentence |
 | 10.2.7 | uninstalls cleanly | MSIX: settings are in the package's folder and go with it |
-| 10.2.8 | consent before changing Windows' settings | starting with Windows is off until the user turns it on (MSIX) |
+| 10.2.8 | consent before changing Windows' settings | nothing runs before **Agree and continue** on the setup guide's second page; starting with Windows is off until the user turns it on (MSIX) |
 | 10.3 | can be tested | notes for certification below |
-| 10.5.1 | a privacy policy, always for desktop apps | [PRIVACY.md](../PRIVACY.md), linked on the Help page |
-| 10.5.4 | personal information sent encrypted | everything between two DeskGlide 6 PCs once they have found each other |
+| 10.5.1 | a privacy policy, always for desktop apps | [PRIVACY.md](../PRIVACY.md), linked on the setup guide's second page, where the user agrees to it, and on the Help page |
+| 10.5.4 | personal information sent encrypted | everything between two DeskGlide 6 PCs once they have found each other, but the Wake-on-LAN packets |
 | 10.6 | only the capabilities it needs | `runFullTrust` only |
 | 10.14 | company account if you act for a business | individual account for a personal project |
 | 11.11 | age rating | answer the questionnaire: no content, no chat, no purchases, no location |
@@ -78,8 +78,8 @@ Center the two are different kinds of product, each with its own reserved name.
 **Notes for certification:**
 
 > DeskGlide needs two Windows PCs (or a PC and a virtual machine with a bridged network) on the same private network. No account.
-> 1. Install and open DeskGlide on both. On PC 1 choose "Show a code on this PC", type that code on PC 2 and choose Pair.
-> 2. In step 3 of the setup guide pick the PC the keyboard and mouse are plugged into, and finish the guide.
+> 1. Install and open DeskGlide on both and choose "Agree and continue" on the second page. On PC 1 choose "Show a code on this PC", type that code on PC 2 and choose Pair.
+> 2. In step 4 of the setup guide pick the PC the keyboard and mouse are plugged into and choose "Right", then finish the guide.
 > 3. Move the mouse off the right edge of that PC's screen: it now controls the other PC. Move back across the edge, or press Ctrl+Alt+Pause.
 > 4. The monitor's input switches only on a monitor with DDC/CI that is connected to both PCs; everything else works without one.
 > With one PC only, the setup guide and all settings pages can be opened. DeskGlide installs no driver and no service.
@@ -98,9 +98,9 @@ Center the two are different kinds of product, each with its own reserved name.
 
 1. Sign: set `DESKGLIDE_SIGN_SHA1` and run `Make-Release.ps1`, or get it signed by SignPath. The Store wants the program files inside
    the exe signed too; .NET's are, `DeskGlide.dll` and `Concentus.dll` are not yet.
-2. Attach `DeskGlide-<version>.exe` to the GitHub release `v<version>`. Never replace that file afterwards: a new build is a new version.
+2. Attach `DeskGlide-Setup.exe` to the GitHub release `v<version>`. Never replace that file afterwards: a new build is a new version.
 3. New product, **EXE or MSI app**, then a package with
-   - Package URL: `https://github.com/prasanthzodiac/Desk-Glide/releases/download/v<version>/DeskGlide-<version>.exe`
+   - Package URL: `https://github.com/prasanthzodiac/Desk-Glide/releases/download/v<version>/DeskGlide-Setup.exe`
    - Architecture: x64. Language: English. App type: EXE.
    - Installer parameters: `--install --silent`
    - Return codes: 0 = installation successful. 1 = failed.

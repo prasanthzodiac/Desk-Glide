@@ -18,7 +18,7 @@ namespace DeskGlide;
 public partial class MainWindow : Window {
   readonly AppCore core; readonly bool tray;   // tray: closing hides the window; without one (--console) it quits
   readonly (RadioButton Nav, FrameworkElement Page)[] pages;
-  bool refreshing; bool? dark; Point? drag; Point held; bool moved, placed; double deskWidth; string monSig, healthSig;
+  bool refreshing; string theme; bool told; Point? drag; Point held; bool moved, placed; double deskWidth; string monSig, healthSig;
   readonly Dictionary<string, MonRow> monRows = new();
   class MonRow { public CheckBox Cb; public TextBlock Me, MeIn, Peer, PeerIn; }
   readonly List<HRow> healthRows = new();
@@ -41,23 +41,26 @@ public partial class MainWindow : Window {
     InitializeComponent();
     pages = new (RadioButton, FrameworkElement)[] { (NHome, PHome), (NKeys, PKeys), (NMon, PMon), (NSound, PSound), (NFiles, PFiles), (NPair, PPair), (NSet, PSet), (NHelp, PHelp) };
     System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);   // typing works under the WinForms message loop
+    if (!shot) { var wa = SystemParameters.WorkArea; MinWidth = Math.Min(MinWidth, wa.Width); MinHeight = Math.Min(MinHeight, wa.Height); Width = Math.Min(Width, wa.Width); Height = Math.Min(Height, wa.Height); }   // small or scaled screens
     new WindowInteropHelper(this).EnsureHandle();
     using (var br = Dg.Brand()) Logo.Source = WizLogo.Source = BitmapFrame.Create(br, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
     Ver.Text = "DeskGlide " + AppCore.Version + " on " + core.Name + (core.O.DryRun ? " (dry run)" : "");
     if (shot) { WindowStartupLocation = WindowStartupLocation.Manual; Left = -20000; Top = 0; ShowActivated = false; ShowInTaskbar = false; }   // drawn off screen, never takes focus
-    foreach (string step in new[] { "Welcome", "Pair the PCs", "Keyboard and mouse", "Monitor", "Headphones", "Done" }) {
+    foreach (string step in new[] { "Welcome", "Privacy and permissions", "Pair the PCs", "Keyboard and mouse", "Monitor", "Headphones", "Done" }) {
       var row = new StackPanel { Orientation = Orientation.Horizontal };
       var mark = new TextBlock { Width = 28, VerticalAlignment = VerticalAlignment.Center }; var name = new TextBlock { Text = step };
       row.Children.Add(mark); row.Children.Add(name); WizSteps.Children.Add(new Border { Child = row, Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 2), CornerRadius = new CornerRadius(8) }); wizSteps.Add((mark, name));
     }
     Wire();
-    Closing += (s, e) => { if (this.tray) { e.Cancel = true; Hide(); } else System.Windows.Forms.Application.Exit(); };   // the tray's Quit ends DeskGlide
+    Closing += (s, e) => { if (this.tray) { e.Cancel = true; Hide(); if (core.S.Wiz != 0 && !told) { told = true; core.Say("Setup isn't finished. DeskGlide is still here: double-click this icon to go on, or right-click it to quit.", "info"); } } else System.Windows.Forms.Application.Exit(); };   // the tray's Quit ends DeskGlide
     ApplyTheme();
   }
 
   public void ShowWindow() {
     var S = core.S;
-    if (S.Key == null && !S.WizDone && S.Wiz == 0) ShowWizard(1);   // first run: the setup guide
+    // the setup guide until it is done, from where it stopped. Paired before there was a page to agree to: that page
+    int at = !core.Agreed ? (core.NeedsSetup ? 1 : 2) : !core.NeedsSetup ? 0 : core.Paired ? 4 : 3;
+    if (S.Wiz == 0 && at != 0) ShowWizard(at);
     Show();
     if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
     if (ShowActivated) Activate();
@@ -147,12 +150,20 @@ public partial class MainWindow : Window {
     Toggle(GameToggle, core.SetGame);
     Toggle(LockToggle, core.SetLockSync);
     Speed.ValueChanged += (s, e) => On(() => core.SetLinkSpeed((int)Speed.Value));
-    Click(WizNext, () => ShowWizard(core.S.Wiz >= 6 ? 0 : core.S.Wiz + 1));
+    Click(WizNext, () => {
+      bool asked = core.S.Wiz == 2 && !core.Agreed; if (asked) core.Agree();
+      ShowWizard(core.S.Wiz >= 7 || (asked && core.Paired) ? 0 : core.S.Wiz + 1);   // paired already: straight to the window
+    });
     Click(WizBack, () => ShowWizard(core.S.Wiz - 1));
-    Click(WizSkip, () => ShowWizard(0));
+    Click(WizSkip, () => { if (core.Agreed) ShowWizard(0); else if (MessageBox.Show(this, "DeskGlide can't work without this, so it closes now" + (Install.Packaged ? "." : " and won't start with Windows.") + " Open it again if you change your mind, or uninstall it in Windows Settings > Apps.", "DeskGlide", MessageBoxButton.OKCancel) == MessageBoxResult.OK) core.Decline(); });
+    Click(AgreePrivacy, core.OpenPrivacy); ShowIf(AgreeUpdates, !Install.Packaged); if (Install.Packaged) AgreeStart.Text = "Off";   // the Store does that
+    Click(FwGo, () => Tell(core.OpenFirewall())); Click(SetupAgain, () => ShowWizard(1));
+    Picked(WLeft, () => core.SetLayout("left")); Picked(WRight, () => core.SetLayout("right")); Picked(WUp, () => core.SetLayout("up")); Picked(WDown, () => core.SetLayout("down"));
+    Picked(OneMon, () => core.SetMonitor(true)); Picked(OwnMon, () => core.SetMonitor(false));
+    Click(AgreeLicense, core.OpenLicense); Click(MadeBy, core.OpenAuthor); Click(HelpMadeBy, core.OpenAuthor);
     // a screen reader says "Sound: Off", not just "Off"
     foreach (var (label, rbs) in new[] { ("Keyboard and mouse plugged into", new[] { KmMe, KmPeer }), ("Sound", new[] { AFollow, ABoth, AOff }), ("Headphones plugged into", new[] { HpMe, HpPeer }),
-      ("Microphone", new[] { MFollow, MAlways, MOff }), ("The other PC stands", new[] { LayLeft, LayRight, LayUp, LayDown }) })
+      ("Microphone", new[] { MFollow, MAlways, MOff }), ("The other PC stands", new[] { LayLeft, LayRight, LayUp, LayDown }), ("The other PC stands", new[] { WLeft, WRight, WUp, WDown }) })
       foreach (var rb in rbs) rb.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new System.Windows.Data.Binding("Content") { Source = rb, StringFormat = label + ": {0}" });
     PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && drag != null) { moved = false; EndDrag(); Refresh(); e.Handled = true; } };   // Esc: back to where it was
     // drag the other PC's screen around this one, like Windows' display settings
@@ -208,34 +219,51 @@ public partial class MainWindow : Window {
     if (go) core.SetLayout(l.Dir, l.At);
   }
 
-  void ShowWizard(int step) {
+  internal void ShowWizard(int step) {
+    if (!core.Agreed && step != 1) step = 2;   // nothing past this page without a yes
     var S = core.S; S.Wiz = step; bool inWiz = step > 0;
     foreach (var (panel, wiz, main) in new (FrameworkElement, Border, Border)[] { (PairPanel, PairHostWiz, PairHostMain), (HpPanel, HpHostWiz, HpHostMain), (KmPanel, KmHostWiz, KmHostMain) }) {
       var to = inWiz ? wiz : main;   // the setup guide borrows these from the pages
       if (panel.Parent != to) { ((Border)panel.Parent).Child = null; to.Child = panel; }
     }
     ShowIf(Wiz, inWiz); ShowIf(Main, !inWiz);
-    if (!inWiz) { S.WizDone = true; return; }
-    var pages = new[] { W1, W2, W3, W4, W5, W6 }; 
-    for (int i = 1; i <= 6; i++) {
+    if (!inWiz) { core.EndSetup(); return; }
+    var pages = new[] { W1, WAgree, W2, W3, W4, W5, W6 };
+    for (int i = 1; i <= pages.Length; i++) {
       ShowIf(pages[i - 1], i == step); var (mark, name) = wizSteps[i - 1];
       mark.Text = i < step ? "\uE73E" : i.ToString(); mark.FontFamily = i < step ? new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") : name.FontFamily;
       foreach (var t in new[] { mark, name }) { t.FontWeight = i == step ? FontWeights.SemiBold : FontWeights.Normal; t.SetResourceReference(TextBlock.ForegroundProperty, i <= step ? "Fg" : "Fg2"); }
       ((Border)WizSteps.Children[i - 1]).SetResourceReference(Border.BackgroundProperty, i == step ? "NavOn" : "Bg");
     }
     WizBack.Visibility = step > 1 ? Visibility.Visible : Visibility.Hidden;
-    WizSkip.Visibility = step < 6 ? Visibility.Visible : Visibility.Hidden;
-    WizNext.Content = step == 1 ? "Get started" : step == 6 ? "Finish" : "Next";
+    WizSkip.Visibility = step < 7 && (step == 2 || core.Agreed) ? Visibility.Visible : Visibility.Hidden;
+    WizSkip.Content = core.Agreed ? "Skip setup" : "I don't agree";
+    WizNext.Content = step == 1 ? "Get started" : step == 2 && !core.Agreed ? "Agree and continue" : step == 7 ? "Finish" : "Next";
+    WizScroll.ScrollToTop();
+    if (IsActive) { var h = pages[step - 1].Children.OfType<TextBlock>().First(t => t.Style == (Style)Resources["Big"]); h.Focusable = true; h.FocusVisualStyle = null; h.Focus(); }   // a screen reader reads the new page's title
+  }
+  internal static void Tell(TextBlock t, string s) {   // a text that changes by itself: a screen reader says it
+    if (t.Text == s) return;
+    t.Text = s; if (s != "") System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(t)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
   }
 
   // ---------- theme: follows Windows' app theme, live (or --theme light/dark) ----------
-  void ApplyTheme() {
-    bool d = !string.IsNullOrEmpty(core.O.Theme) ? Ps.Eq(core.O.Theme, "dark")
+  void ApplyTheme() { theme = Themed(this, theme, core.O.Theme); }
+  // Gives a window its colors if they aren't had already; returns what it has now: "light", "dark" or "contrast ..."
+  internal static string Themed(Window w, string had, string forced) {
+    bool d = !string.IsNullOrEmpty(forced) ? Ps.Eq(forced, "dark")
       : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0;
-    if (d == dark) return;
-    dark = d; var bc = new BrushConverter();
-    foreach (var kv in d ? Dark : Light) Resources[kv.Key] = bc.ConvertFromString(kv.Value);
-    Dg.DarkTitle(new WindowInteropHelper(this).Handle, d, (d ? Dark : Light)["Bg"]);
+    bool hc = SystemParameters.HighContrast && string.IsNullOrEmpty(forced); string want = hc ? "contrast " + System.Windows.SystemColors.WindowColor + System.Windows.SystemColors.HighlightColor : d ? "dark" : "light";
+    if (want == had) return want;
+    if (hc) {   // Windows' contrast themes: their own colors
+      foreach (string k in Light.Keys) w.Resources[k] = k switch { "Accent" or "Mouse" => System.Windows.SystemColors.HighlightBrush, "AccentFg" or "OnMouse" => System.Windows.SystemColors.HighlightTextBrush, "Btn" => System.Windows.SystemColors.ControlBrush, "Hover" => System.Windows.Media.Brushes.Transparent,
+        "Bg" or "NavOn" or "Card" or "Inset" or "Field" => System.Windows.SystemColors.WindowBrush, _ => System.Windows.SystemColors.WindowTextBrush };
+      return want;
+    }
+    var bc = new BrushConverter();
+    foreach (var kv in d ? Dark : Light) w.Resources[kv.Key] = bc.ConvertFromString(kv.Value);
+    Dg.DarkTitle(new WindowInteropHelper(w).Handle, d, (d ? Dark : Light)["Bg"]);
+    return want;
   }
   Brush B(string k) { return (Brush)Resources[k]; }
   static void ShowIf(UIElement e, bool c) { e.Visibility = c ? Visibility.Visible : Visibility.Collapsed; }
@@ -263,6 +291,7 @@ public partial class MainWindow : Window {
     string edge = (S.Active == "peer" ? goes switch { "left" => "right", "right" => "left", "up" => "down", _ => "up" } : goes) switch { "left" => "left", "right" => "right", "up" => "top", _ => "bottom" };   // the way back is the opposite edge
     Sub.Text = S.Key == null ? "Pair with your other PC to get started." : pairing ? "Waiting for the other PC..." : C.Paused ? "The monitor and sound stay as they are. Turn it off in Settings."
       : !online ? "Make sure it is on, running DeskGlide, and on the same network (or set its address in Settings)."
+      : C.Link && C.KmHost == "" ? "Choose the PC your keyboard and mouse are plugged into, on the Keyboard & mouse page."
       : !known ? (C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for your sharing app to report where the mouse is.")
       : lay == null ? "Drag " + peer + "'s screen to where it stands on your desk, or pick a side below."
       : "Move it off the " + edge + " edge of the screen to " + (S.Active == "me" ? "reach " : "come back to ") + (S.Active == "me" ? peer : me) + ".";
@@ -379,15 +408,14 @@ public partial class MainWindow : Window {
     ShowIf(PairChoose, !paired); ShowIf(PairIntro, S.Key == null && S.Wiz == 0); ShowIf(ShowCode, S.Key == null);
     ShowIf(CodeBox, pairing && S.Code != ""); Code.Text = S.Code;
     MyAddrs.Text = S.MyAddrs != "" ? "If the other PC can't find this one, type one of these addresses there:\n" + S.MyAddrs : "";
-    ShowIf(EntryBox, S.Code == "");
-    ShowIf(AddrRow, pairing && S.Code == "" && (waited > 10 || C.PeerAddress != ""));
+    ShowIf(AddrRow, pairing && S.Code == "" && (waited > 10 || C.PeerAddress != "")); ShowIf(FwRow, pairing && waited > 10);
     ShowIf(PairBusy, pairing); ShowIf(PairCancel, pairing);
-    PairMsg.Text = S.PairErr != "" ? S.PairErr : paired ? "\u2713  Paired with " + peer + "." : S.Key == null ? ""
-      : S.Code != "" ? "Type this code on the other PC. Waiting for it..." + (waited > 30 ? " Still waiting: check the code, and that Windows Firewall allows DeskGlide on private networks." : "")
-      : waited > 10 ? "Can't find the other PC on this network. If the PCs are on different networks (Tailscale, ZeroTier, a cable), type the other PC's address below."
+    string pm = S.PairErr != "" ? S.PairErr : paired ? "\u2713  Paired with " + peer + "." : S.Key == null ? ""
+      : S.BadCtl > S.BadAt + 1 ? "The other PC uses a different code. Check the code and type it again."
+      : S.Code != "" ? "Type this code on the other PC. Waiting for it..." + (waited > 10 ? "\nIf the other PC says it is already paired, click Unpair there first." : "")
+      : waited > 10 ? "Can't find the other PC yet. Check that it still shows the code, and that both PCs are on the same network. If they aren't, type the other PC's address below."
       : "Looking for the other PC...";
-    PairMsg.Foreground = B(S.PairErr != "" ? "Bad" : paired ? "Good" : "Fg");
-    if (S.AddrErr != "") { PairMsg.Text = S.AddrErr; PairMsg.Foreground = B("Bad"); }
+    Tell(PairMsg, S.AddrErr != "" ? S.AddrErr : pm); PairMsg.Foreground = B(S.AddrErr != "" || (pairing && S.PairErr == "" && S.BadCtl > S.BadAt + 1) ? "Bad" : S.PairErr != "" ? "Bad" : paired ? "Good" : "Fg");
 
     // settings
     bool startup = core.StartupOn;
@@ -404,19 +432,22 @@ public partial class MainWindow : Window {
 
     // setup guide
     if (S.Wiz != 0) {
-      WizNext.IsEnabled = S.Wiz != 2 || paired;
+      WizNext.IsEnabled = S.Wiz switch { 3 => paired, 4 => C.KmHost != "" || !C.Link, _ => true };
+      ShowIf(WizLay, paired); (dir switch { "left" => WLeft, "up" => WUp, "down" => WDown, _ => WRight }).IsChecked = true;   // right until another side is picked: where the pointer crosses
+      OneMon.IsChecked = C.Monitor; OwnMon.IsChecked = !C.Monitor; ShowIf(LearnBox, C.Monitor);
       int mi = core.MyInput, pi = S.PeerInput;
       WMeName.Text = me + " (this PC)"; WMeInput.Text = mi != 0 ? Rules.InputName(mi) : "waiting...";
       WPeerName.Text = peer; WPeerInput.Text = pi != 0 ? Rules.InputName(pi) : "waiting...";
       MeTick.Text = mi != 0 ? tick : wait; MeTick.Foreground = B(mi != 0 ? "Good" : "Fg2");
       PeerTick.Text = pi != 0 ? tick : wait; PeerTick.Foreground = B(pi != 0 ? "Good" : "Fg2");
-      W3Msg.Text = mi != 0 && pi != 0 ? "Both inputs learned. The monitor now follows your mouse." : mi == 0 ? "Move the mouse to this PC and wait a few seconds."
-        : "Now move the mouse to " + peer + ". If the screen doesn't follow, press the monitor's input button.";
+      Tell(W3Msg, !C.Monitor ? "Each PC keeps its own monitor. Only the mouse and keyboard move." : mi != 0 && pi != 0 ? "Both inputs learned. The monitor now follows your mouse."
+        : S.Mons.Count == 0 || S.Ddc == false ? "This monitor doesn't let DeskGlide switch it. If its own on-screen menu has a DDC/CI setting, turn that on. The keyboard, mouse and sound work without it: click Next."
+        : (mi == 0 ? "Keep the mouse on this PC for a few seconds." : "Now move the mouse off the " + dir switch { "left" => "left", "up" => "top", "down" => "bottom", _ => "right" } + " edge of the screen to " + peer + ". If the picture doesn't follow, press the monitor's input button.") + " You can also click Next and do this later.");
       string hp = C.Hp != "" ? "Headphones: on " + (Ps.Eq(C.Hp, me) ? "this PC" : C.Hp) + "." : "Headphones: not set. Choose them on the Sound page any time.";
       string km = C.KmHost != "" ? "Keyboard and mouse: plugged into " + (Ps.Eq(C.KmHost, me) ? "this PC" : C.KmHost) + ", shared " + (C.Link ? "by DeskGlide" : "by another app") + "."
         : "Keyboard and mouse: not set. Choose on the Keyboard & mouse page.";
       Summary.Text = (paired ? "Paired with " + peer + "." : "Not paired yet. Pair on the Pairing page.") + "\n" + km
-        + "\nMonitor: this PC on " + Rules.InputName(mi) + ", " + peer + " on " + Rules.InputName(pi) + ".\n" + hp;
+        + (!C.Monitor ? "\nMonitor: each PC has its own." : mi != 0 && pi != 0 ? "\nMonitor: this PC on " + Rules.InputName(mi) + ", " + peer + " on " + Rules.InputName(pi) + "." : "\nMonitor: not learned yet. It follows the mouse once each PC has been on it.") + "\n" + hp;
     }
   }
 
@@ -504,9 +535,12 @@ public partial class MainWindow : Window {
 
   // --shot: the window's content rendered off screen, under a title bar drawn like Windows 11's
   public void SaveShot(string path, int scale = 1) {
-    var root = (Panel)Content; root.Background = Background;
     if (Main.IsVisible) Height += Scroller.ScrollableHeight;   // the whole page
-    UpdateLayout();
+    Picture(this, theme == "dark", path, scale);
+  }
+  internal static void Picture(Window win, bool dark, string path, int scale) {
+    var root = (Panel)win.Content; root.Background = win.Background;
+    win.UpdateLayout();
     int w = (int)root.ActualWidth, h = (int)root.ActualHeight;
     var rtb = new RenderTargetBitmap(w * scale, h * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32); rtb.Render(root);
     var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
@@ -517,11 +551,11 @@ public partial class MainWindow : Window {
     using (var g = Graphics.FromImage(bmp)) {
       g.ScaleTransform(scale, scale);
       g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; g.SmoothingMode = SmoothingMode.AntiAlias;
-      g.Clear(ColorTranslator.FromHtml((dark == true ? Dark : Light)["Bg"])); g.DrawImage(body, 0, bar, w, h);
+      g.Clear(ColorTranslator.FromHtml((dark ? Dark : Light)["Bg"])); g.DrawImage(body, 0, bar, w, h);
       using (var br = Dg.Brand()) using (var ic = System.Drawing.Image.FromStream(br)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(ic, 10, 8, 16, 16); }
-      using var fb = new SolidBrush(ColorTranslator.FromHtml((dark == true ? Dark : Light)["Fg"]));
+      using var fb = new SolidBrush(ColorTranslator.FromHtml((dark ? Dark : Light)["Fg"]));
       using var font = new Font("Segoe UI", 9); using var glyphs = new Font("Segoe Fluent Icons", 7.5f);
-      g.DrawString("DeskGlide", font, fb, 34, 8);
+      g.DrawString(win.Title, font, fb, 34, 8);
       int i = 0; foreach (char c in "\uE8BB\uE922\uE921") g.DrawString(c.ToString(), glyphs, fb, w - 30 - 46 * i++, 11);   // close, maximize, minimize
     }
     bmp.Save(path, ImageFormat.Png);

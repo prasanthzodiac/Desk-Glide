@@ -349,7 +349,8 @@ public static class Dg {
   public static volatile IPEndPoint Target;
   public static volatile byte[] Key;
   public static int Sent, Got, Bad;
-  public static string LastError = "";
+  static volatile string sendErr = "", recvErr = "";   // each cleared by its loop once it works again
+  public static string LastError { get { return sendErr != "" ? sendErr : recvErr; } }
 
   public static void StartAudio(int port) {
     var t = new Thread(SendLoop); t.IsBackground = true; t.Start();
@@ -359,8 +360,8 @@ public static class Dg {
     while (true) {
       try {
         if (CaptureStale || SendMode != capMode) { CaptureStale = false; StopCapture(); }   // another default device, or switched between sound and microphone
-        if (SendMode != 0 && udp != null) Sent += PumpSend(100); else Thread.Sleep(100);
-      } catch (Exception e) { LastError = e.Message; Thread.Sleep(1000); }
+        if (SendMode != 0 && udp != null) Sent += PumpSend(100); else { sendErr = ""; Thread.Sleep(100); }
+      } catch (Exception e) { sendErr = e.Message; Thread.Sleep(1000); }
     }
   }
   // One socket on the audio port sends and receives: what comes back from the other PC's audio port then answers what this
@@ -384,7 +385,8 @@ public static class Dg {
           CloseOut(); while (rx.Available > 0) { IPEndPoint ep = null; rx.Receive(ref ep); }
           Thread.Sleep(100);
         }
-      } catch (Exception e) { LastError = e.Message; Thread.Sleep(1000); }
+        recvErr = "";
+      } catch (Exception e) { recvErr = e.Message; Thread.Sleep(1000); }
     }
   }
 
@@ -585,10 +587,10 @@ public static class Dg {
             IPEndPoint t = Target; if (t != null) { udp.Send(pkt, pkt.Length, t); sent++; }
           }
         }
-        LastError = "";
+        sendErr = "";
       } catch (Exception e) {
         // device changed or unplugged: rebuild capture on the next pass
-        LastError = e.Message; StopCapture(); Thread.Sleep(1000);
+        sendErr = e.Message; StopCapture(); Thread.Sleep(1000);
       }
     }
     return sent;
@@ -661,7 +663,8 @@ public static class Dg {
       Marshal.Copy(b, 0, datas[i], blockBytes);
       Marshal.WriteInt32(hdrs[i], LenOff, blockBytes);
       Marshal.WriteInt32(hdrs[i], FlagsOff, Marshal.ReadInt32(hdrs[i], FlagsOff) & ~1);
-      if (waveOutWrite(wave, hdrs[i], HdrSize) == 0) busy[i] = true;
+      if (waveOutWrite(wave, hdrs[i], HdrSize) != 0) { CloseOut(); return; }   // the speakers are gone: the next packet opens the ones there are now
+      busy[i] = true;
     }
   }
 

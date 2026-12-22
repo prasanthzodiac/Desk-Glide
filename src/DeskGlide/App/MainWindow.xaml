@@ -4,167 +4,7 @@
         Title="DeskGlide" Width="1060" Height="760" MinWidth="980" MinHeight="560" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}" UseLayoutRounding="True">
 <Window.Resources>
-  <!-- corners: cards and screens 14, controls 8, the switches are pills -->
-  <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
-    <Rectangle Margin="-3" RadiusX="10" RadiusY="10" StrokeThickness="2" Stroke="{DynamicResource Fg}" SnapsToDevicePixels="True"/>
-  </ControlTemplate></Setter.Value></Setter></Style>
-  <Style x:Key="CardBox" TargetType="Border">
-    <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Margin" Value="0,0,0,28"/>
-  </Style>
-  <Style x:Key="Row1" TargetType="Border"><Setter Property="Padding" Value="0,16"/><Setter Property="Margin" Value="22,0"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/></Style>
-  <Style x:Key="Row" TargetType="Border" BasedOn="{StaticResource Row1}"><Setter Property="BorderThickness" Value="0,1,0,0"/></Style>
-  <Style x:Key="InsetBox" TargetType="Border">
-    <Setter Property="Background" Value="{DynamicResource Inset}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="3"/>
-  </Style>
-  <Style x:Key="Title" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/><Setter Property="FontSize" Value="30"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style x:Key="Head" TargetType="Border"><Setter Property="Margin" Value="2,0,0,22"/></Style>
-  <Style x:Key="H" TargetType="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="2,0,0,10"/></Style>
-  <Style x:Key="Big" TargetType="TextBlock" BasedOn="{StaticResource Title}"><Setter Property="Margin" Value="0,0,0,10"/></Style>
-  <Style x:Key="Body" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="21"/></Style>
-  <Style x:Key="Sub" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Fg2}"/><Setter Property="FontSize" Value="12.5"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="18"/></Style>
-  <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Margin" Value="0,12,0,5"/></Style>
-  <Style x:Key="Glyph" TargetType="TextBlock">
-    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/>
-    <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,12,0"/>
-  </Style>
-  <Style TargetType="ToolTip">
-    <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip">
-      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="10,7" MaxWidth="380">
-        <ContentPresenter><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources></ContentPresenter>
-      </Border>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Btn}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/>
-    <Setter Property="Padding" Value="16,8,16,9"/><Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-      <Grid>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="8"/>
-        <Border x:Name="hover" Background="{DynamicResource Hover}" CornerRadius="8" Visibility="Hidden"/>
-        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Grid>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Visibility" Value="Visible"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.8"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-  </Style>
-  <!-- a line of Health: opens the page it is about -->
-  <Style x:Key="Tile" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-      <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="12,9"><ContentPresenter/></Border>
-      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.8"/></Trigger></ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Link" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="0,5"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <!-- a page in the list on the left. Content: its name. Uid: its icon. Tag: the brush of the dot that says it needs attention. -->
-  <Style x:Key="Nav" TargetType="RadioButton">
-    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="GroupName" Value="nav"/>
-    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="0,0,0,2"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-      <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="12,9"><DockPanel>
-        <TextBlock x:Name="icon" Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" Text="{Binding Uid, RelativeSource={RelativeSource TemplatedParent}}"/>
-        <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="{TemplateBinding Tag}" VerticalAlignment="Center" Margin="6,0,0,0"/>
-        <ContentPresenter VerticalAlignment="Center"/>
-      </DockPanel></Border>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-        <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource NavOn}"/><Setter TargetName="icon" Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Switch" TargetType="CheckBox">
-    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-      <Grid Background="Transparent">
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <ContentPresenter VerticalAlignment="Center" Margin="0,0,32,0"/>
-        <Border x:Name="track" Grid.Column="1" Width="40" Height="20" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="{DynamicResource Inset}" VerticalAlignment="Center">
-          <Ellipse x:Name="knob" Width="12" Height="12" Fill="{DynamicResource Fg2}" HorizontalAlignment="Left" Margin="3,0,0,0"/>
-        </Border>
-      </Grid>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Fg}"/></Trigger>
-        <Trigger Property="IsChecked" Value="True">
-          <Setter TargetName="track" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-          <Setter TargetName="knob" Property="Fill" Value="{DynamicResource AccentFg}"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
-          <Setter TargetName="knob" Property="Margin" Value="0,0,3,0"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="track" Property="Opacity" Value="0.45"/><Setter Property="Foreground" Value="{DynamicResource Fg2}"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Seg" TargetType="RadioButton">
-    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-      <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="4,6">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-        <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentFg}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style TargetType="TextBox">
-    <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Background" Value="{DynamicResource Field}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/><Setter Property="CaretBrush" Value="{DynamicResource Fg}"/>
-    <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/><Setter Property="Padding" Value="6,5"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-      <Grid>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8"/>
-        <Border x:Name="on" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="8" Visibility="Hidden"/>
-        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-      </Grid>
-      <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="on" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Bare" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType="ScrollBar">
-    <Style.Triggers><Trigger Property="Orientation" Value="Vertical">
-      <Setter Property="Width" Value="14"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
-        <Track x:Name="PART_Track" IsDirectionReversed="True">
-          <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Bare}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
-          <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Bare}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
-          <Track.Thumb><Thumb MinHeight="32"><Thumb.Template><ControlTemplate TargetType="Thumb">
-            <Border Background="Transparent"><Border x:Name="t" Width="6" CornerRadius="3" Margin="0,2" Background="{DynamicResource Line2}"/></Border>
-            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Background" Value="{DynamicResource Fg2}"/></Trigger></ControlTemplate.Triggers>
-          </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-        </Track>
-      </ControlTemplate></Setter.Value></Setter>
-    </Trigger></Style.Triggers>
-  </Style>
-  <Style x:Key="SliderFill" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
-    <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource Accent}"/></Grid>
-  </ControlTemplate></Setter.Value></Setter></Style>
-  <Style x:Key="SliderRest" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
-    <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource Line2}"/></Grid>
-  </ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType="Slider"><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
-    <Track x:Name="PART_Track" Height="22">
-      <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
-      <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderRest}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
-      <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
-        <Grid Width="20" Height="20"><Ellipse Fill="{DynamicResource Card}" Stroke="{DynamicResource Line2}"/><Ellipse Width="10" Height="10" Fill="{DynamicResource Accent}"/></Grid>
-      </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-    </Track>
-  </ControlTemplate></Setter.Value></Setter></Style>
-  <Style x:Key="Screen" TargetType="Border"><Setter Property="CornerRadius" Value="14"/><Setter Property="Width" Value="292"/><Setter Property="Height" Value="154"/></Style>
-  <Style x:Key="PcName" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+  <ResourceDictionary Source="Styles.xaml"/>
 </Window.Resources>
 <Grid>
   <Grid x:Name="Main">
@@ -336,9 +176,9 @@
             <StackPanel><TextBlock Style="{StaticResource Title}" Text="Copy files"/><TextBlock x:Name="FileMsg" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="0,4,0,0"/>
               <ProgressBar x:Name="FileBar" Height="4" Margin="0,10,0,0" Maximum="1" Foreground="{DynamicResource Accent}" Background="{DynamicResource Card}" BorderThickness="0" AutomationProperties.Name="Copy progress"/></StackPanel></DockPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
-            <Border Style="{StaticResource Row1}"><CheckBox x:Name="FilesToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Copy and paste files between the PCs"><StackPanel>
-              <TextBlock Text="Copy and paste files between the PCs"/>
-              <TextBlock Style="{StaticResource Sub}" Text="Copy files or folders, move the mouse to the other PC, press Ctrl+V. Sent encrypted."/></StackPanel></CheckBox></Border>
+            <Border Style="{StaticResource Row1}"><CheckBox x:Name="FilesToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Copy and paste between the PCs"><StackPanel>
+              <TextBlock Text="Copy and paste between the PCs"/>
+              <TextBlock Style="{StaticResource Sub}" Text="Copy text, a picture, files or folders, move the mouse to the other PC, press Ctrl+V. They are sent, encrypted, when the mouse gets there."/></StackPanel></CheckBox></Border>
             <Border Style="{StaticResource Row}"><DockPanel>
               <TextBox x:Name="FileLimit" DockPanel.Dock="Right" Width="160" AutomationProperties.Name="Largest copy, in MB"/>
               <TextBlock Text="Largest copy, in MB" VerticalAlignment="Center"/></DockPanel></Border>
@@ -351,7 +191,7 @@
             <DockPanel x:Name="PairedBox">
               <Button x:Name="Unpair" DockPanel.Dock="Right" Content="Unpair" VerticalAlignment="Center"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Only these two PCs"/>
-              <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Every message is signed with your pairing key, so other devices can't control DeskGlide. Sound, microphone and files are also encrypted."/></StackPanel>
+              <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Every message is signed with your pairing key, so other devices can't control DeskGlide. Keyboard, mouse, sound, microphone, text, pictures and files are also encrypted."/></StackPanel>
             </DockPanel>
             <Border x:Name="PairHostMain"><StackPanel x:Name="PairPanel" MinWidth="420" MaxWidth="560" HorizontalAlignment="Left">
               <StackPanel x:Name="PairChoose">
@@ -371,7 +211,9 @@
                 </StackPanel>
               </StackPanel>
               <ProgressBar x:Name="PairBusy" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Foreground="{DynamicResource Accent}" Background="{DynamicResource Inset}" BorderThickness="0" AutomationProperties.Name="Pairing"/>
-              <TextBlock x:Name="PairMsg" Style="{StaticResource Body}" Margin="0,8,0,0"/>
+              <TextBlock x:Name="PairMsg" Style="{StaticResource Body}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+              <StackPanel x:Name="FwRow" Margin="0,10,0,0"><TextBlock Style="{StaticResource Sub}" Text="Windows Firewall may be blocking DeskGlide on one of the PCs, or Windows treats your network as public."/>
+                <Button x:Name="FwGo" Content="Allow DeskGlide in Windows Firewall" HorizontalAlignment="Left" Margin="0,8,0,0"/></StackPanel>
               <Button x:Name="PairCancel" Style="{StaticResource Link}" Content="Cancel" HorizontalAlignment="Left" Margin="0,8,0,0"/>
             </StackPanel></Border>
           </StackPanel></Border>
@@ -382,7 +224,7 @@
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><CheckBox x:Name="StartupToggle" Style="{StaticResource Switch}" Content="Start with Windows"/></Border>
             <Border Style="{StaticResource Row}"><CheckBox x:Name="PauseToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Pause DeskGlide"><StackPanel>
-              <TextBlock Text="Pause DeskGlide"/><TextBlock Style="{StaticResource Sub}" Text="No switching and no sound until you turn this off."/></StackPanel></CheckBox></Border>
+              <TextBlock Text="Pause DeskGlide"/><TextBlock Style="{StaticResource Sub}" Text="Stops monitor switching, sound and the microphone on both PCs. Keyboard, mouse and copying go on."/></StackPanel></CheckBox></Border>
             <Border Style="{StaticResource Row}"><CheckBox x:Name="WakeToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Wake the other PC when it sleeps"><StackPanel>
               <TextBlock Text="Wake the other PC when it sleeps"/>
               <TextBlock Style="{StaticResource Sub}" Text="When the mouse hits its edge, or you press its hotkey or Switch monitor now. It needs Wake-on-LAN turned on in its BIOS and network adapter."/></StackPanel></CheckBox></Border>
@@ -407,14 +249,16 @@
         </StackPanel>
 
         <StackPanel x:Name="PHelp">
-          <Border Style="{StaticResource Head}"><StackPanel><TextBlock Style="{StaticResource Title}" Text="Help &amp; logs"/><TextBlock x:Name="Ver" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="0,4,0,0"/></StackPanel></Border>
+          <Border Style="{StaticResource Head}"><StackPanel><TextBlock Style="{StaticResource Title}" Text="Help &amp; logs"/><TextBlock x:Name="Ver" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="0,4,0,0"/><TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0">Made by <Hyperlink x:Name="HelpMadeBy" Foreground="{DynamicResource Fg2}">prasanthzodiac</Hyperlink>. Free and open source, MIT license.</TextBlock></StackPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><DockPanel><Button x:Name="Help" DockPanel.Dock="Right" Width="150" Content="Open help" VerticalAlignment="Center"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Help and README"/><TextBlock Style="{StaticResource Sub}" Text="How everything works, and what to try when it doesn't."/></StackPanel></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="SetupAgain" DockPanel.Dock="Right" Width="150" Content="Open setup" VerticalAlignment="Center"/>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Setup guide"/><TextBlock Style="{StaticResource Sub}" Text="Go through it again. Your settings stay until you change them."/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="Privacy" DockPanel.Dock="Right" Width="150" Content="Open policy" VerticalAlignment="Center"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Privacy"/><TextBlock Style="{StaticResource Sub}" Text="What goes to your other PC. DeskGlide collects nothing."/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="CopyDiag" DockPanel.Dock="Right" Width="150" Content="Copy" VerticalAlignment="Center"/>
-              <StackPanel Margin="0,0,24,0"><TextBlock Text="Copy diagnostics"/><TextBlock Style="{StaticResource Sub}" Text="Puts this PC's state on the clipboard, to paste into a bug report."/></StackPanel></DockPanel></Border>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Copy diagnostics"/><TextBlock Style="{StaticResource Sub}" Text="For a bug report. Look it over before you post it: it names your PCs, their addresses and copied files."/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="OpenLog" DockPanel.Dock="Right" Width="150" Content="Open log"/><TextBlock Text="This PC's log" VerticalAlignment="Center"/></DockPanel></Border>
             <Border x:Name="PeerLogRow" Style="{StaticResource Row}"><DockPanel><Button x:Name="PeerLog" DockPanel.Dock="Right" Width="150" Content="Get log"/><TextBlock x:Name="PeerLogText" VerticalAlignment="Center"/></DockPanel></Border>
           </StackPanel></Border>
@@ -430,8 +274,9 @@
       <StackPanel Orientation="Horizontal"><Image x:Name="WizLogo" Width="30" Height="30" Margin="0,0,12,0"/><TextBlock Text="DeskGlide setup" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
       <StackPanel x:Name="WizSteps" Margin="-8,22,20,0"/>
     </StackPanel>
+    <TextBlock Grid.Row="1" Style="{StaticResource Sub}" Margin="24,0,0,28" VerticalAlignment="Bottom">Made by <Hyperlink x:Name="MadeBy" Foreground="{DynamicResource Fg2}">prasanthzodiac</Hyperlink></TextBlock>
     <Border Grid.Column="1" Background="{DynamicResource Card}" CornerRadius="14,14,0,0" Margin="0,14,18,0" Padding="48,40,34,12">
-      <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid MaxWidth="620" HorizontalAlignment="Left">
+      <ScrollViewer x:Name="WizScroll" VerticalScrollBarVisibility="Auto"><Grid MaxWidth="620" HorizontalAlignment="Left">
         <StackPanel x:Name="W1">
           <TextBlock Style="{StaticResource Big}" Text="Two PCs, one desk"/>
           <TextBlock Style="{StaticResource Body}" Text="Move the mouse off the edge of one PC's screen and it carries on at the other. The keyboard, the monitor and your headphones go with it."/>
@@ -444,6 +289,37 @@
           </Grid>
           <TextBlock Style="{StaticResource Sub}" Margin="0,20,0,0" Text="Setup takes about a minute, and you pair the PCs once with a code. Install DeskGlide on both PCs and run this setup on both."/>
         </StackPanel>
+        <StackPanel x:Name="WAgree" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource Big}" Text="What DeskGlide uses"/>
+          <TextBlock Style="{StaticResource Body}" Text="It links two PCs of yours directly, once you pair them. There is no account, no ads and no tracking, and nothing is sent to us."/>
+          <StackPanel Margin="0,20,0,0">
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE765;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Keyboard and mouse"/><TextBlock Style="{StaticResource Sub}" Text="What you type and click goes to the PC the mouse is on. It isn't recorded."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE8C8;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="What you copy"/><TextBlock Style="{StaticResource Sub}" Text="Text, pictures and files go to the other PC with the mouse, to paste there."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F6;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Sound"/><TextBlock Style="{StaticResource Sub}" Text="Plays on the PC with your headphones, once you choose which."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE720;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="Off"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Microphone"/><TextBlock Style="{StaticResource Sub}" Text="If you turn it on, the other PC can use your headset's microphone."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F4;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Monitor"/><TextBlock Style="{StaticResource Sub}" Text="Its input switches to the PC with the mouse, if they share one."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE839;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Your local network"/><TextBlock Style="{StaticResource Sub}" Text="The PCs find and wake each other on it. If Windows Firewall asks, allow it."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7E8;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" x:Name="AgreeStart" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Start with Windows"/><TextBlock Style="{StaticResource Sub}" Text="You can turn this off on the last page."/></StackPanel></DockPanel>
+            <DockPanel x:Name="AgreeUpdates" Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE896;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Updates"/><TextBlock Style="{StaticResource Sub}" Text="Asks GitHub once a day whether there is a new version. You decide when to install it."/></StackPanel></DockPanel>
+          </StackPanel>
+          <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0">By choosing Agree and continue you accept the <Hyperlink x:Name="AgreePrivacy" Foreground="{DynamicResource Fg}">privacy policy</Hyperlink> and the <Hyperlink x:Name="AgreeLicense" Foreground="{DynamicResource Fg}">MIT license</Hyperlink>: DeskGlide is free and comes without warranty.</TextBlock>
+        </StackPanel>
         <StackPanel x:Name="W2" Visibility="Collapsed">
           <TextBlock Style="{StaticResource Big}" Text="Pair your two PCs"/>
           <TextBlock Style="{StaticResource Body}" Text="On one PC, show a code. On the other PC, type it in. DeskGlide must be running on both. You only do this once."/>
@@ -453,6 +329,16 @@
           <TextBlock Style="{StaticResource Big}" Text="Which PC has your keyboard and mouse?"/>
           <TextBlock Style="{StaticResource Body}" Text="The PC they are plugged into. DeskGlide shares them with the other one: move the mouse off the edge of the screen and keep typing there. Both PCs share this choice."/>
           <Border x:Name="KmHostWiz" Margin="0,18,0,0"/>
+          <StackPanel x:Name="WizLay">
+            <TextBlock Style="{StaticResource H}" Margin="0,22,0,8" Text="Where does the other PC stand, seen from this one?"/>
+            <Border Style="{StaticResource InsetBox}"><UniformGrid Rows="1">
+              <RadioButton x:Name="WLeft" GroupName="wlay" Style="{StaticResource Seg}" Content="Left"/>
+              <RadioButton x:Name="WRight" GroupName="wlay" Style="{StaticResource Seg}" Content="Right"/>
+              <RadioButton x:Name="WUp" GroupName="wlay" Style="{StaticResource Seg}" Content="Above"/>
+              <RadioButton x:Name="WDown" GroupName="wlay" Style="{StaticResource Seg}" Content="Below"/>
+            </UniformGrid></Border>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" Text="That is the edge of the screen the mouse leaves by."/>
+          </StackPanel>
           <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,0" Text="Using another keyboard and mouse sharing app today? Quit it on both PCs now, and stop it from starting with Windows."/>
           <Border x:Name="WizAdmin" Style="{StaticResource InsetBox}" Padding="16,12" Margin="0,18,0,0"><StackPanel>
             <TextBlock FontWeight="SemiBold" Text="Optional, on this PC: admin windows and the lock screen"/>
@@ -461,15 +347,21 @@
           </StackPanel></Border>
         </StackPanel>
         <StackPanel x:Name="W4" Visibility="Collapsed">
-          <TextBlock Style="{StaticResource Big}" Text="Show each PC on the monitor once"/>
-          <TextBlock Style="{StaticResource Body}" Text="Move your mouse to each PC once and wait a few seconds. If the screen doesn't follow, press the monitor's input button. DeskGlide asks the monitor which input each PC uses."/>
+          <TextBlock Style="{StaticResource Big}" Text="Do both PCs use the same monitor?"/>
+          <Border Style="{StaticResource InsetBox}" Margin="0,10,0,0"><UniformGrid Rows="1">
+            <RadioButton x:Name="OneMon" GroupName="onemon" Style="{StaticResource Seg}" Content="Yes, they share one"/>
+            <RadioButton x:Name="OwnMon" GroupName="onemon" Style="{StaticResource Seg}" Content="No, each has its own"/>
+          </UniformGrid></Border>
+          <StackPanel x:Name="LearnBox">
+          <TextBlock Style="{StaticResource Body}" Margin="0,18,0,0" Text="Then its picture can follow the mouse. DeskGlide has to see each PC on it once, to learn which input it uses."/>
           <Border Style="{StaticResource InsetBox}" Padding="16,12" Margin="0,18,0,0"><Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             <TextBlock x:Name="MeTick" Style="{StaticResource Glyph}"/><TextBlock x:Name="WMeName" Grid.Column="1"/><TextBlock x:Name="WMeInput" Grid.Column="2" FontWeight="SemiBold"/>
             <TextBlock x:Name="PeerTick" Grid.Row="1" Style="{StaticResource Glyph}" Margin="0,10,12,0"/><TextBlock x:Name="WPeerName" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"/><TextBlock x:Name="WPeerInput" Grid.Row="1" Grid.Column="2" FontWeight="SemiBold" Margin="0,10,0,0"/>
           </Grid></Border>
-          <TextBlock x:Name="W3Msg" Style="{StaticResource Sub}" Margin="0,12,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="W3Msg" Style="{StaticResource Body}" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
         <StackPanel x:Name="W5" Visibility="Collapsed">
           <TextBlock Style="{StaticResource Big}" Text="Where are your headphones plugged in?"/>

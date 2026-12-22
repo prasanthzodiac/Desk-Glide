@@ -22,7 +22,7 @@ public static partial class Rules {
     } else if ((now - s.WakeAt).TotalSeconds < 120) Row("Connection", "warn", "Waking " + peer + "...", "It needs Wake-on-LAN turned on in its BIOS and network adapter.");
     else {
       var r = Row("Connection", "bad", s.PeerSeen == DateTime.MinValue ? "Can't find " + peer : peer + " is offline",
-        "Check that " + peer + " is on, running DeskGlide and on the same network. If it is, Windows Firewall may block DeskGlide on one of the PCs.");
+        "Check that " + peer + " is on, running DeskGlide and on the same network. If it is, Windows Firewall may block DeskGlide on one of the PCs. If you unpaired it there, click Unpair on the Pairing page here too, then pair again.");
       if (Wol.ParseMac(cfg.PeerMac) != null) { r.Fix = "wake"; r.FixText = "Wake " + peer; }
       else { r.Fix = "firewall"; r.FixText = "Allow DeskGlide in Windows Firewall"; }
     }

@@ -169,6 +169,11 @@ public static partial class SelfTest {
       Check(got == "key 2A down;key 1E down;key 1E up;key 38 ext down;button 0 down;button 0 up;button 3 down;wheel 60;hwheel -30", "link: in order, AltGr's fake LCtrl dropped, X1, small wheel steps: " + got);
       A.FeedMouse(-40, 0, 0, 0); Check(Until(() => !A.Active && !B.Controlled) && A.Up, "link: back across the left edge of the other PC");
       string rel = string.Join(";", Took()); Check(M(rel, "key 2A up") && M(rel, "key 38 ext up") && M(rel, "button 3 up"), "link: everything held released on leave: " + rel);
+      // just across, the hand's recoil doesn't take the pointer back; a push does
+      A.FeedMouse(30, 0, 0, 0); Check(!Until(() => A.Active, 300), "link: just back here, a small push stays too"); A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active && B.Controlled), "link: across for the recoil");
+      A.FeedMouse(-2, 0, 0, 0); A.FeedMouse(-3, 1, 0, 0); Check(!Until(() => !A.Active, 300), "link: a twitch back at the edge stays on the other PC");
+      A.FeedMouse(-40, 0, 0, 0); Check(Until(() => !A.Active && !B.Controlled), "link: a push takes it back"); Took();
+      A.FeedMouse(2, 0, 0, 0); Check(!Until(() => A.Active, 300), "link: and a twitch there stays here"); A.SetCursor(1900, 540); A.FeedMouse(-60, 0, 0, 0); A.FeedMouse(50, 0, 0, 0);
       // panic key: Ctrl+Alt+Pause (Pause arrives as Break with Ctrl)
       A.FeedMouse(30, 0, 0, 0); Check(Until(() => A.Active && B.Controlled), "link: across again");
       Took(); A.FeedKey(0xA2, 0x1D, 0, 1); A.FeedKey(0xA4, 0x38, 0, 2); A.FeedKey(3, 0x46, 1, 3);

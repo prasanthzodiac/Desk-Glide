@@ -19,7 +19,7 @@ public partial class AppCore {
     if (a.Recv == Dg.Sound && Ps.Eq(C.Audio, "follow") && S.Active == "peer") { Dg.MuteOthers(true, Environment.ProcessId); unmuteAt = DateTime.MinValue; }
     else if (Dg.Muted.Count > 0 && now >= unmuteAt) { Dg.MuteOthers(false, Environment.ProcessId); unmuteAt = now.AddSeconds(10); }   // left: apps closed meanwhile, or on an unplugged device; Windows keeps them muted, so try again
     SaveMuted();
-    if (!string.IsNullOrEmpty(Dg.LastError)) Say("Audio: " + Dg.LastError, "error");
+    string err = Dg.LastError; if (err != S.AudioErr) { S.AudioErr = err; if (err != "") Say("Audio: " + err, "error"); }   // once, until it clears
   }
 
   DateTime unmuteAt = DateTime.MinValue;

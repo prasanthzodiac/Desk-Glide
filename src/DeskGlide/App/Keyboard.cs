@@ -22,7 +22,8 @@ public partial class AppCore {
     var l = S.Link;
     // the other PC's admin service has its own key
     l.Key = C.PeerAdmin && S.AdminKey != null && Ps.Eq(C.KmHost, Name) ? S.AdminKey : S.Key;
-    if (S.PeerAddr != null) l.Peer = S.PeerAddr; else if (S.FixedIp != null && l.Peer == null) l.Peer = S.FixedIp;
+    if (S.PeerAddr != null) { if (!l.Up) l.Peer = S.PeerAddr; }   // while it is up, Link follows the other PC's address itself
+    else if (S.FixedIp != null && l.Peer == null) l.Peer = S.FixedIp;
     l.Sender = Ps.Eq(C.KmHost, Name);
     var lay = CurrentLayout().Show; l.Dir = lay != null ? lay.Dir[0] : 'r';
     l.Speed = Math.Clamp(C.LinkSpeed, 25, 400); l.Game = C.Game; l.LockSync = C.LockSync; l.DualPath = C.DualPath;

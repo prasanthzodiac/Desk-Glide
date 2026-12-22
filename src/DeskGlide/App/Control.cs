@@ -128,7 +128,10 @@ public partial class AppCore {
   string AskReverse() {
     string tk = Files.NewTicket();
     if (S.Key != null && S.PeerAddr != null)
-      for (int i = 0; i < 2; i++) SendRaw(new JsonObject { ["n"] = Name, ["rv"] = tk }.ToJsonString(), new IPEndPoint(S.PeerAddr, O.PeerPort));
+      for (int i = 0; i < 2; i++) {
+        byte[] b = Dg.SealCtl(S.Key, new JsonObject { ["n"] = Name, ["rv"] = tk }.ToJsonString(), C.PeerEnc);
+        try { udp.Send(b, b.Length, new IPEndPoint(S.PeerAddr, O.PeerPort)); } catch { }
+      }
     return tk;
   }
 
@@ -137,7 +140,7 @@ public partial class AppCore {
   public void SetKey(string code) {
     if (!Dg.CodeOk(code)) throw new ArgumentException(BadCode);
     S.Key = Dg.DeriveKey(code); C.Key = Convert.ToBase64String(S.Key);
-    C.Peer = ""; S.PeerAddr = null; C.PeerT = 0; C.PeerEnc = false; S.PairStart = DateTime.UtcNow; S.PairErr = "";
+    C.Peer = ""; S.PeerAddr = null; C.PeerT = 0; C.PeerEnc = false; S.PairStart = DateTime.UtcNow; S.PairErr = ""; S.BadAt = S.BadCtl;
     SaveConfig(); Say("Pairing: waiting for the other PC..."); SendState();
   }
   public void ShowCode() {   // "Show a code": this PC makes the code, the other PC types it
@@ -155,7 +158,13 @@ public partial class AppCore {
     SaveConfig(); Say("Unpaired.");
   }
   public bool UnpairArmed { get { return S.UnpairAt != null && (DateTime.UtcNow - S.UnpairAt.Value).TotalSeconds < 5; } }   // the button reads "Click again to unpair"
-  public void UnpairClick() { if (UnpairArmed) Unpair(); else S.UnpairAt = DateTime.UtcNow; }
+  public void UnpairClick() {
+    if (!UnpairArmed) { S.UnpairAt = DateTime.UtcNow; return; }
+    Unpair(); Files.Cancel();
+    // admin control has a key of its own: left on, the other PC could go on controlling this one
+    if (!Install.Packaged && AdminClient.Installed && !AdminClient.RunElevated("--service-remove", false))
+      Say("Admin control is still on, so " + "the other PC can still control this one. Turn it off on the Keyboard & mouse page.", "error");
+  }
   public void UseAddress(string text) {   // the other PC's address, typed in the Pairing page or Settings
     string a = Rules.ParseAddress(text);
     if (a == null) { S.AddrErr = "That isn't an address. Type an IP address like 192.168.1.20, or the PC's name."; return; }

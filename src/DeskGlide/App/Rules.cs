@@ -186,15 +186,23 @@ public static partial class Rules {   // Health.cs: the window's Health list
     if (i == cfg.PeerIn && mi.Count == cfg.PeerInputs.Count && mi.All(kv => cfg.PeerInputs.TryGetValue(kv.Key, out int v) && v == kv.Value)) return false;
     cfg.PeerIn = i; cfg.PeerInputs = mi; return true;
   }
-  // The monitors to switch to the other PC, each with the input to switch to; skips unchecked monitors and unknown inputs
+  // The monitors to switch to the other PC, each with the input to switch to; skips unchecked monitors and unknown inputs. Once the
+  // other PC named an input for one of these monitors, the ones it didn't name are only this PC's: switched, they would show nothing.
   public static List<PlanItem> SwitchPlan(IEnumerable<MonInfo> mons, IEnumerable<string> off, Dictionary<string, int> peerInputs, int peerInput) {
-    var o = new List<PlanItem>();
+    var o = new List<PlanItem>(); bool named = mons.Any(m => peerInputs.ContainsKey(m.Id));
     foreach (var m in mons) {
-      if (off.Any(x => Eq(x, m.Id))) continue;
+      if (off.Any(x => Eq(x, m.Id)) || (named && !peerInputs.ContainsKey(m.Id))) continue;
       int to = PeerInputOf(peerInputs, peerInput, m.Id);
       if (to != 0) o.Add(new PlanItem { Id = m.Id, To = to, Path = m.Path, Name = m.Name });
     }
     return o;
+  }
+
+  public static bool ClockBack(DateTime last, DateTime now) { return now.AddSeconds(2) < last; }   // last: MinValue at first
+  // The installer's button: what this version does to the one on the PC (null: none)
+  public static string InstallVerb(string installed, string version) {
+    if (!Version.TryParse(installed, out var had)) return "Install";
+    int c = Version.Parse(version).CompareTo(had); return c > 0 ? "Update" : c == 0 ? "Reinstall" : "Install";
   }
 
   // ---------- diagnostics ----------

@@ -2,9 +2,9 @@
 
 **Two Windows PCs at one desk, one set of everything: one keyboard and mouse for both (DeskGlide's own sharing), and the monitor, your headphones, your microphone and your clipboard follow the mouse.**
 
-![DeskGlide window, light theme](docs/window-light.png)
+![DeskGlide window, light theme](https://raw.githubusercontent.com/prasanthzodiac/Desk-Glide/main/docs/window-light.png)
 
-<sub>Also in [dark](docs/window-dark.png). The window follows Windows' light or dark app theme.</sub>
+<sub>Also in [dark](https://raw.githubusercontent.com/prasanthzodiac/Desk-Glide/main/docs/window-dark.png). The window follows Windows' light or dark app theme.</sub>
 
 ```
  keyboard + mouse ─▶ Raw Input / low-level hooks
@@ -78,7 +78,7 @@ Also: a local panic key, Win+L on both PCs, the entry point following the pointe
 
 ## Requirements
 
-- Windows 10 or 11 on both PCs, on the same network (or see [PCs on different networks](#pcs-on-different-networks))
+- 64-bit Windows 10 or 11 on both PCs (Intel or AMD; Windows 11 also on ARM), on the same network (or see [PCs on different networks](#pcs-on-different-networks))
 - A monitor with DDC/CI turned on (most have it on by default; look in the monitor's on-screen menu), connected to both PCs on different inputs
 - For the microphone: [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) on the PC without the headphones
 
@@ -86,30 +86,35 @@ Also: a local panic key, Win+L on both PCs, the entry point following the pointe
 
 On **each** PC:
 
-1. Download the latest `DeskGlide-<version>.zip` from Releases (or **Code > Download ZIP**) and extract it anywhere.
-2. Double-click **Install.cmd**. If Windows asks whether to run it, choose **Run**.
+![The installer](https://raw.githubusercontent.com/prasanthzodiac/Desk-Glide/main/docs/setup.png)
+
+1. Download **[DeskGlide-Setup.exe](https://github.com/prasanthzodiac/Desk-Glide/releases/latest/download/DeskGlide-Setup.exe)** and open it. Windows may say "Windows protected your PC", because DeskGlide [isn't signed](#limits): choose **More info**, then **Run anyway**.
+2. Choose **Install**. DeskGlide opens with its setup guide.
 3. If Windows Firewall asks about DeskGlide, allow it on **Private networks**. The PCs can't find each other without this.
 
-Install.cmd unblocks DeskGlide's files, copies them to `%LOCALAPPDATA%\DeskGlide\app` and runs them from there, so you can delete the downloaded folder. It adds a **DeskGlide** shortcut to the Start menu and the Desktop (it opens the window, or brings up the one already running) and starts DeskGlide with Windows; turn that off in Settings, the tray menu or the last page of the setup guide. Its icon is in the taskbar tray (maybe under the **^** arrow).
+The installer copies DeskGlide to `%LOCALAPPDATA%\DeskGlide\app`, for you only and without administrator rights, so you can delete the download. It adds **DeskGlide** to the Start menu and, if you like, the Desktop (it opens the window, or brings up the one already running). Once you agree to the privacy page, DeskGlide starts with Windows; turn that off in Settings, the tray menu or the last page of the setup guide. Its icon is in the taskbar tray (maybe under the **^** arrow).
+
+The same release has a `DeskGlide-<version>.zip` with the same program: extract it (right-click, **Extract All...**) and double-click **Install.cmd**.
 
 ### The setup guide
 
-![Setup guide, first page](docs/wizard.png)
+![Setup guide, first page](https://raw.githubusercontent.com/prasanthzodiac/Desk-Glide/main/docs/wizard.png)
 
 1. **Welcome.**
-2. **Pair:** on one PC click **Show a code on this PC**, type the code (like `K7MX-Q2PD-9RTB`) on the other and click **Pair**. You do this once.
-3. **Keyboard and mouse:** pick the PC they are plugged into. Both PCs share this choice.
-4. **Monitor:** move the mouse to each PC once and wait a few seconds; press the monitor's input button if the screen doesn't follow. A tick appears as DeskGlide learns each PC's input.
-5. **Headphones:** pick the PC your headphones are plugged into. Both PCs share this choice.
-6. **Done.**
+2. **Privacy and permissions:** what DeskGlide uses and what is on at first, with the privacy policy and the license. Nothing runs before you choose **Agree and continue**.
+3. **Pair:** on one PC click **Show a code on this PC**, type the code (like `K7MX-Q2PD-9RTB`) on the other and click **Pair**. You do this once.
+4. **Keyboard and mouse:** pick the PC they are plugged into, and the side the other PC stands on. Both PCs share this choice.
+5. **Monitor:** say whether both PCs use the same one. If they do, move the mouse to each PC once and wait a few seconds; press the monitor's input button if the screen doesn't follow. A tick appears as DeskGlide learns each PC's input.
+6. **Headphones:** pick the PC your headphones are plugged into. Both PCs share this choice.
+7. **Done.**
 
-Everything in the guide is also in the main window. On the PC being controlled, step 3 also offers the optional [admin control](#admin-control-optional).
+Closed it halfway? It goes on where you stopped, and **Help & logs > Open setup** starts it again. Everything in the guide is also in the main window. On the PC being controlled, step 4 also offers the optional [admin control](#admin-control-optional).
 
 ### Admin control (optional)
 
 Windows keeps normal apps, DeskGlide included, out of admin windows, UAC prompts, the lock and sign-in screen and Ctrl+Alt+Del. To control those on the other PC too, do this once **on the PC being controlled** (the one the keyboard and mouse are *not* plugged into), with DeskGlide 5.3.1 or newer running on both PCs:
 
-1. On the **Keyboard & mouse** page, turn on **Control admin windows, UAC prompts and the lock screen on this PC** (or click **Set up admin control...** in step 3 of the setup guide) and read the short explanation.
+1. On the **Keyboard & mouse** page, turn on **Control admin windows, UAC prompts and the lock screen on this PC** (or click **Set up admin control...** in step 4 of the setup guide) and read the short explanation.
 2. Windows asks for permission (UAC): use this PC's own keyboard and mouse to click **Yes**. A DeskGlide admin window opens, installs the service and contacts the other PC.
 3. The admin window shows a six-digit number, and DeskGlide on the other PC shows one too (a notification and the Keyboard & mouse page). If they are the same, type `y` there and press Enter.
 4. It asks whether to allow **Ctrl+Alt+Del**: you press **Ctrl+Alt+End** on the keyboard PC and the controlled PC gets Ctrl+Alt+Del (as in Remote Desktop). Allowing it changes one Windows policy (below); type `y` for yes or just press Enter for no.
@@ -186,8 +191,8 @@ DeskGlide finds the other PC with a network broadcast. Where broadcast doesn't r
 ## Security
 
 - **The pairing code** has 12 letters and digits (60 bits), too many to try them all against recorded traffic. DeskGlide up to the first 6.0 builds made codes of 8: that pairing keeps working, but pair again (**Unpair**, then a new code) to get the stronger key.
-- **Keyboard and mouse** travel encrypted with AES-256-CBC and HMAC-SHA256 under a key for each session (the pairing key with fresh random values from both PCs); anything changed, replayed or from another key is dropped. A new session starts after every loss.
-- **Control messages** carry an HMAC-SHA256 signature made with the pairing key, and a time stamp that must grow, so other devices can't control DeskGlide or replay old messages. They hold PC names, settings and the names of copied files, so they are encrypted too once both PCs run this version; an older one gets them signed only.
+- **Keyboard and mouse** travel encrypted with AES-256-CBC and HMAC-SHA256 under a key for each session (the pairing key with fresh random values from both PCs); anything changed, replayed or from another key is dropped. A connection lost for longer than a few seconds starts a new session.
+- **Control messages** carry an HMAC-SHA256 signature made with the pairing key, and a time stamp that must grow, so other devices can't control DeskGlide or replay old messages. They hold PC names, settings and the names of copied files, so they are encrypted too once both PCs run this version; an older one gets them signed only, and so do the first ones while pairing.
 - **Sound, microphone and files** are encrypted with AES-256-CBC and authenticated with HMAC-SHA256 (encrypt-then-MAC). Each sound stream and each file transfer uses its own key, made from the pairing key and fresh random values; every packet has a random IV. Anything changed on the way is dropped.
 - **The pairing key** is stored in `config.json` encrypted with Windows DPAPI for your user account. Copying the config to another PC or user doesn't copy the pairing.
 - **Downloads:** the only thing DeskGlide downloads is its own update, from its GitHub releases, checked against the release's SHA256 before use.
@@ -209,7 +214,7 @@ Admin control needs a Windows service running as SYSTEM, the most powerful accou
 
 - **Windows only,** both PCs, and **exactly two PCs** (not three or more).
 - **Win+L and Ctrl+Alt+Del** always act on the PC whose keyboard pressed them; Windows lets no program pass them on. To lock only the other PC, press Ctrl+Alt+End (with admin control) and choose Lock, or turn on **Lock both PCs together**.
-- **Unsigned:** DeskGlide is a showcase project without a code-signing certificate, so Windows SmartScreen or your antivirus may warn when you run Install.cmd. Install.cmd unblocks only DeskGlide's own files.
+- **Unsigned:** DeskGlide is a showcase project without a code-signing certificate, so Windows SmartScreen or your antivirus may warn when you open DeskGlide-Setup.exe. Each release lists its SHA-256 in `SHA256SUMS.txt`.
 - **Lock screen, UAC prompts, admin windows and Ctrl+Alt+Del:** without [admin control](#admin-control-optional), DeskGlide runs as your user, so it can't type into admin windows (Task Manager, installers) or on the other PC's secure desktop (lock screen, UAC prompts), and Ctrl+Alt+Del can't be sent; the page says when Windows refuses input. With admin control they work, Ctrl+Alt+Del as Ctrl+Alt+End. Setting it up needs one UAC prompt on the controlled PC, which you answer with that PC's own mouse.
 - **Admin control** works on a second PC for admin windows, UAC prompts, the taskbar and signing in on the lock screen; Ctrl+Alt+End is not tested on real PCs yet. It can't detect games on the controlled PC (game mode needs the normal app there), and Lock both PCs together doesn't lock a PC whose service receives. While it's on, that PC can't be the keyboard PC: turn it off first. Auto-update doesn't touch the installed service (that needs Windows' permission): after an update, Home shows when it needs a repair and has a button for it.
 - **Games** on the other PC need game mode, and a borderless-windowed game on this PC doesn't stop the pointer crossing (see [Keyboard and mouse](#keyboard-and-mouse)).
@@ -224,13 +229,14 @@ Admin control needs a Windows service running as SYSTEM, the most powerful accou
 
 ## Settings file
 
-`%APPDATA%\DeskGlide\config.json` holds everything; quit DeskGlide before editing it. Two settings exist only there:
+`%APPDATA%\DeskGlide\config.json` holds everything; quit DeskGlide before editing it. Three settings exist only there:
 
 | Setting | Default | What it does |
 |---|---|---|
 | `inputOverride` | `0` | This PC's monitor input, if automatic detection gets it wrong: `15` = DisplayPort 1, `16` = DisplayPort 2, `17` = HDMI 1, `18` = HDMI 2 |
+| `dualPath` | `true` | Send over Ethernet and Wi-Fi at once when both PCs have both |
 
-Network ports: UDP `6991` (finding each other, control), UDP `6990` (sound and microphone), TCP `6992` (files, text and pictures), UDP `6993` (keyboard and mouse; with admin control, the service holds it on the controlled PC).
+Network ports: UDP `6991` (finding each other, control), UDP `6990` (sound and microphone), TCP `6992` (files, text and pictures), UDP `6993` (keyboard and mouse; with admin control, the service holds it on the controlled PC). Waking a sleeping PC sends Wake-on-LAN packets to UDP `9` and `7`.
 
 ## Microsoft Store version
 
@@ -238,11 +244,11 @@ The Store version is the same app with these differences: no [admin control](#ad
 
 ## Updating
 
-DeskGlide offers new releases itself. To update by hand, quit DeskGlide from the tray on **both** PCs, extract the new version and double-click **Install.cmd**; your pairing and settings are kept. With admin control on, turn it off and on once afterwards so the service is rebuilt.
+DeskGlide offers new releases itself. To update by hand, quit DeskGlide from the tray on **both** PCs, download and open the new **DeskGlide-Setup.exe**; your pairing and settings are kept. With admin control on, turn it off and on once afterwards so the service is rebuilt.
 
 ## Uninstall
 
-Double-click **Uninstall.cmd**. If admin control is installed, it first removes it (Windows asks for permission). It stops DeskGlide, unmutes any app it muted, removes it from Startup and deletes `%LOCALAPPDATA%\DeskGlide`. Your settings stay in `%APPDATA%\DeskGlide`, and received files in `Downloads\DeskGlide`.
+Uninstall **DeskGlide** in Windows' **Settings > Apps > Installed apps** (or double-click **Uninstall.cmd** from the zip). If admin control is installed, it goes first: choose **Yes** when Windows asks, or nothing is uninstalled. It stops DeskGlide, unmutes any app it muted, and removes the program, its shortcuts and its downloads. The rule Windows Firewall made when it asked about DeskGlide stays; remove it in Windows Security if you like. Your settings stay in `%APPDATA%\DeskGlide` unless you choose **Remove my settings too**, and received files in `Downloads\DeskGlide`.
 
 ## Troubleshooting
 
@@ -260,27 +266,32 @@ Click **Open log** on the Help & logs page to see what DeskGlide saw and did.
 - **Windows rearranges after a switch:** some monitors drop the DisplayPort link when they change input. Try another cable or port, or turn off the monitor's "DP auto-switch" or deep-sleep option.
 - **Debugging:** quit the tray copy, then run `DeskGlide.exe --console --show-window`: the log goes to the console too. `--dry-run` never switches a monitor, `--no-inject` runs keyboard and mouse sharing without hooks and logs what it would type, `--selftest` runs the built-in checks.
 
+## Help and bug reports
+
+Open an issue at <https://github.com/prasanthzodiac/Desk-Glide/issues> and paste what **Help & logs > Copy diagnostics** gives you. Issues are public: look it over first, it names your PCs and their network addresses.
+
 ## For maintainers
 
-- `DeskGlide.exe --selftest` runs the self-check (`--quick` leaves out the slow parts): log parsing, pairing, encryption and tamper checks, audio packets, a real encrypted file and clipboard transfer over loopback, monitor plans, hotkeys, settings sync, DPAPI migration, install, update download and swap, and DeskGlide Link: packets and tampering, coalescing, modifiers, AltGr, release-all, edges, entry points, DPI, the reliable stream, absolute coordinates on 100/125/150% layouts, heartbeat, loss and backoff, round trip and resend timeout, adapter choice and a second path, the hook watch, keeping awake, connection quality, Wi-Fi power saving and made-up Raw Input and hook events, then two engines over loopback UDP (crossing, keys, panic key, game mode, 30% packet loss, a hotspot with loss, jitter and an outage, losing and regaining the link, a restart, a version mismatch) with latency figures. Then admin control: it builds the service and helper into a temp folder, runs `DeskGlideService.exe -SelfTest` (the pipe's authorization matrix, ACLs, refusing user-writable folders, key storage, the Ctrl+Alt+Del policy on a test key under HKCU, the helper's frames, the pairing exchange), then runs the service in its test mode (`-Console`, as you, temp folder, own pipe, `-NoInject`) receiving from an engine over loopback: moves, keys, Ctrl+Alt+End, status, refused admin commands, panic and a hello flood. No input is injected, no hook is installed, nothing is installed and nothing elevated runs.
+- `DeskGlide.exe --selftest` runs the self-check (`--quick` leaves out the slow parts): log parsing, pairing, encryption and tamper checks, audio packets, a real encrypted file and clipboard transfer over loopback, monitor plans, hotkeys, settings sync, DPAPI migration, install, update download and swap, and DeskGlide Link: packets and tampering, coalescing, modifiers, AltGr, release-all, edges, entry points, DPI, the reliable stream, absolute coordinates on 100/125/150% layouts, heartbeat, loss and backoff, round trip and resend timeout, adapter choice and a second path, the hook watch, keeping awake, connection quality, Wi-Fi power saving and made-up Raw Input and hook events, then two engines over loopback UDP (crossing, keys, panic key, game mode, 30% packet loss, a hotspot with loss, jitter and an outage, losing and regaining the link, a restart, a version mismatch) with latency figures. Then admin control: it builds the service and helper into a temp folder, runs the admin control service's checks (the pipe's authorization matrix, ACLs, refusing user-writable folders, key storage, the Ctrl+Alt+Del policy on a test key under HKCU, the helper's frames, the pairing exchange), then runs the service in its test mode (`-Console`, as you, temp folder, own pipe, `-NoInject`) receiving from an engine over loopback: moves, keys, Ctrl+Alt+End, status, refused admin commands, panic and a hello flood. No input is injected, no hook is installed, nothing is installed and nothing elevated runs.
 - `build\Make-Release.ps1` builds the zip, the setup exe, the MSIX package and `SHA256SUMS.txt` in `release`. Upload the zip and the checksums to a release tagged `v<version>`.
 - Auto-update: once a day DeskGlide checks the latest release of `UpdateRepo` in `AppCore.cs` (this repository) and offers a newer `DeskGlide-*.zip`, checked against its SHA-256. Forks: set it to your own `owner/repo`, or to empty for no checks.
 - Screenshots: `DeskGlide.exe --shot out.png --theme light|dark --page home --demo me|peer` draws the window off screen.
 
 ## Tested on
 
-- Two real PCs, a Windows 11 desktop and a Windows laptop, sharing one monitor (DisplayPort + HDMI) over Wi-Fi: the monitor following the mouse, keyboard and mouse sharing, admin control (admin windows, UAC prompts, the taskbar, signing in on the lock screen), copying text and files both ways, and the laptop's sound in the desktop's headphones with the headset microphone used by apps on the laptop (VB-Cable), with the laptop's firewall blocking connections in
-- The self-check (`-Test`) on Windows 11: two engines over loopback for latency, loss and outages, and the admin service in its test mode with its security checks
+- DeskGlide 5.3 on two real PCs, a Windows 11 desktop and a Windows laptop, sharing one monitor (DisplayPort + HDMI) over Wi-Fi: the monitor following the mouse, keyboard and mouse sharing, admin control (admin windows, UAC prompts, the taskbar, signing in on the lock screen), copying text and files both ways, and the laptop's sound in the desktop's headphones with the headset microphone used by apps on the laptop (VB-Cable), with the laptop's firewall blocking connections in
+- The self-check (`--selftest`) on Windows 11: two engines over loopback for latency, loss and outages, and the admin service in its test mode with its security checks
 - Not yet on real PCs: Ctrl+Alt+End through admin control, game mode, the second network path (two networks between the PCs at once, such as Wi-Fi and a cable)
 
 ## Credits
 
+- DeskGlide is made by [prasanthzodiac](https://github.com/prasanthzodiac).
 - [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) by VB-Audio Software (donationware, not included) makes the shared microphone possible.
 
 ## Privacy
 
-DeskGlide collects nothing: [privacy policy](PRIVACY.md).
+DeskGlide collects nothing: [privacy policy](https://github.com/prasanthzodiac/Desk-Glide/blob/main/PRIVACY.md).
 
 ## License
 
-MIT. The licenses of what DeskGlide contains (.NET, Concentus): [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)
+MIT. The licenses of what DeskGlide contains (.NET, Concentus; a few .NET files are under Microsoft's own licenses): [THIRD-PARTY-NOTICES.txt](https://github.com/prasanthzodiac/Desk-Glide/blob/main/THIRD-PARTY-NOTICES.txt)

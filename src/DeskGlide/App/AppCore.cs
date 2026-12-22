@@ -41,6 +41,7 @@ public partial class AppCore {
     }
     string line = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + " " + text;
     try { File.AppendAllText(LogPath, line + "\r\n"); } catch { }
+    if ((logged += line.Length + 2) > 5 << 20) { logged = 0; RotateLog(LogPath, OldLogPath); }   // DeskGlide can run for months
     lock (recent) { recent.Add(line); if (recent.Count > RecentMax) recent.RemoveRange(0, recent.Count - RecentMax); }
     if (O.Console) Console.WriteLine(line);
     Said?.Invoke(line, kind ?? "");
@@ -53,34 +54,55 @@ public partial class AppCore {
 
   public void Demo(string active) {   // --shot --demo and the self-test: the window as if connected
     S.PeerAddr = IPAddress.Loopback; S.PeerSeen = DateTime.UtcNow.AddMinutes(1); S.PeerVer = 6; S.PeerCx = new() { "log" }; S.Active = active;
-    S.Link = new Link { Up = true }; S.Ddc = true; C.UpdateAt = 1; C.Input = 15;
+    S.Link = new Link { Up = true }; S.Ddc = true; C.UpdateAt = 1; C.Agreed = Policy; C.Input = 15;
     foreach (var m in S.Mons) { C.Inputs[m.Id] = 15; S.PeerInputs[m.Id] = 17; }
   }
+  public EventWaitHandle QuitEvt;
+  // What the setup guide's second page asks: raise it when PRIVACY.md changes in a way people have to agree to again.
+  // PCs paired before that page existed keep working; the page comes up when their window is next opened.
+  public const int Policy = 1;
+  public bool Agreed { get { return C.Agreed >= Policy; } }
+  public bool Waiting;   // a new user hasn't agreed yet: no network, no clipboard, nothing but the window and the tray
+  public void Agree() {
+    if (Agreed) return;
+    if (Waiting) { Begin(); Waiting = false; if (!Install.Packaged && Install.SamePath(Install.ExeDir, Install.AppDir(O.DataDir))) SetStartup(true); }   // the page says so; the guide's last page turns it off
+    C.Agreed = Policy; SaveConfig(); Say("Privacy policy and license accepted.");
+  }
+  public bool NeedsSetup { get { return !C.SetupDone && (C.Peer == "" || (C.Link && C.KmHost == "")); } }   // nobody finished or skipped the guide here, and something is missing
+  public void EndSetup() { if (!C.SetupDone) { C.SetupDone = true; SaveConfig(); } }
+  public void Decline() { if (!Install.Packaged) SetStartup(false); ExitRequested?.Invoke(); }   // nothing starts by itself any more
   public bool PeerOnline { get { return S.PeerAddr != null && (DateTime.UtcNow - S.PeerSeen).TotalSeconds < 10; } }
   public string PeerLabel { get { return C.Peer != "" ? C.Peer : "the other PC"; } }
   public bool Paired { get { return C.Peer != ""; } }
   public bool Pairing { get { return S.Key != null && C.Peer == ""; } }
   public int MyInput { get { return Rules.MyInput(C); } }
   string PcLabel(string screen) { return Ps.Eq(screen, S.Screen) ? Name : Ps.Eq(screen, C.Peer) ? C.Peer : (screen ?? "").ToUpperInvariant(); }
-  void SaveConfig() { C.Save(CfgPath); }
+  int logged; DateTime lastTick = DateTime.MinValue;
+  void SaveConfig() { try { C.Save(CfgPath); } catch (Exception e) { Say("The settings can't be saved: " + e.Message, "error"); } }   // a full disk mustn't stop the rest
 
   // ---------- start, tick, stop ----------
   public void Start() {
     Directory.CreateDirectory(O.ConfigDir);
     C = Config.Load(CfgPath, Name); S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;   // known from before a restart
     RotateLog(LogPath, OldLogPath);
-    File.WriteAllText(LogPath, "DeskGlide " + Version + " started " + DateTime.Now.ToString(CultureInfo.InvariantCulture) + (O.DryRun ? " [dry run]" : "") + "\r\n");
+    try { File.WriteAllText(LogPath, "DeskGlide " + Version + " started " + DateTime.Now.ToString(CultureInfo.InvariantCulture) + (O.DryRun ? " [dry run]" : "") + "\r\n"); } catch { }
     if (C.WasBad) Say("The settings file was damaged. DeskGlide kept it as config.json.bad and started with new settings: pair your PCs again.", "error");
     SaveConfig();   // writes the upgraded format
+    S.Screen = C.ScreenName != "" ? C.ScreenName : Name;
+    Waiting = !Agreed && C.Key == "" && string.IsNullOrEmpty(O.PairCode);
+    if (Waiting) Say("Waiting for the setup guide's privacy page."); else Begin();
+  }
+  void Begin() {
     Dg.AppId("DeskGlide");
     if (O.NoInject) Link.NoInject = true;
     RestoreMuted(MutedPath);
     udp = new UdpClient(); udp.Client.Bind(new IPEndPoint(IPAddress.Any, O.Port)); udp.EnableBroadcast = true;
     udp.Client.IOControl(-1744830452, new byte[4], null);   // SIO_UDP_CONNRESET off: ignore ICMP "port unreachable"
     Dg.StartAudio(O.AudioPort);
+    if (O.Shot == null) Microsoft.Win32.SystemEvents.PowerModeChanged += Sleeping;
     S.MsgWin = new MsgWin(); if (O.Shot == null) ApplyHotkeys();
     S.MsgWin.ListenClipboard(); Files.Key = S.Key; Files.LogProvider = LogForPeer; Files.Serve(O.Port + 1);   // files: TCP on the control port + 1
-    S.Screen = C.ScreenName != "" ? C.ScreenName : Name;
+    if (C.Peer == "") C.Key = "";   // a pairing that wasn't finished before the restart: its code is gone from the screen, start over
     if (C.Key != "") S.Key = Convert.FromBase64String(C.Key);
     if (C.AdminKey != "") S.AdminKey = Convert.FromBase64String(C.AdminKey);
     SvcPipe.Watch();   // admin control: this PC's service, if installed
@@ -95,7 +117,13 @@ public partial class AppCore {
     if (S.Key == null) Say("Not paired yet: open the DeskGlide window to pair.");
   }
 
+  // The PC that is controlled goes to sleep while it is on the monitor: hand the monitor to the PC with the keyboard and mouse
+  void Sleeping(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) {
+    if (e.Mode == Microsoft.Win32.PowerModes.Suspend && S.Active == "me" && C.KmHost != "" && !Ps.Eq(C.KmHost, Name) && PeerOnline && C.Monitor && !C.Paused) Do(SwitchMonitor);
+  }
+
   public void Stop() {
+    Microsoft.Win32.SystemEvents.PowerModeChanged -= Sleeping;
     try { if (S.Link != null) S.Link.Stop(); } catch { }   // gives the keyboard and mouse back and releases every key
     Dg.SendMode = 0; Dg.RecvMode = 0;
     if (Dg.Detached) Dg.Reattach();   // never leave a monitor off the desktop
@@ -108,7 +136,12 @@ public partial class AppCore {
     try { TickCore(); } catch (Exception e) { Say(e.Message + " (" + e.TargetSite?.Name + ")", "error"); }
   }
   void TickCore() {
+    if (QuitEvt != null && QuitEvt.WaitOne(0)) { ExitRequested?.Invoke(); return; }   // the installer replaces or removes this copy
+    if (showEvt != null && showEvt.WaitOne(0)) ShowRequested?.Invoke();   // DeskGlide was started again: show this copy instead
+    if (Waiting) return;
     var now = DateTime.UtcNow;
+    if (Rules.ClockBack(lastTick, now)) { S.LastSend = S.MonAt = S.RoleAt = DateTime.MinValue; if (S.PeerSeen > now) S.PeerSeen = now; }   // the clock was set back: don't wait until it catches up
+    lastTick = now;
     ReceiveControl();
     S.Svc = Rules.SvcState(SvcPipe.Last);
     if (C.Link) PollLink();   // DeskGlide Link says where the mouse is; without it, Synergy's log does
@@ -122,11 +155,10 @@ public partial class AppCore {
     PollDrag();   // files dragged across the edge (Drag.cs)
     // wait a moment after the last switch so a bounce at the screen edge doesn't flicker the monitor
     if (S.Want != null && S.Want != S.Active && (now - S.Since).TotalMilliseconds >= (S.Link != null ? 250 : 400)) SetActive(S.Want, S.WantName);
-    if (showEvt != null && showEvt.WaitOne(0)) ShowRequested?.Invoke();   // DeskGlide was started again: show this copy instead
     int hk = MsgWin.Pressed;
     if (hk == 3) { MsgWin.Pressed = 0; if (S.Link != null) S.Link.Panic(); else if (Rules.SvcOn(S.Svc)) SvcPipe.Call(SvcPipe.Name, "panic", 500, true); }   // the panic key while this PC has the keyboard and mouse
     else if (hk != 0) { MsgWin.Pressed = 0; ShowPc(hk == 1 ? "peer" : "me"); }
-    if (MsgWin.ClipChanged) CheckClipboard();
+    if (MsgWin.ClipChanged) CheckClipboard(); else OfferCopied();
     if (S.N++ % 5 != 0) return;   // the rest twice a second
 
     bool online = PeerOnline;
@@ -140,6 +172,7 @@ public partial class AppCore {
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
     if (S.N % 30 == 0 && !Install.Packaged) AdminRepair = AdminClient.RepairReason(SvcPipe.Last != null);   // every 3 s, not at the first tick: the pipe is asked first
     PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
+    if (Files.ServeError != "") { Say("Sending copied files stopped: " + Files.ServeError); Files.ServeError = ""; }
     if (Files.ListenError != "") Once("filesport", "The other PC can't fetch copied files from here: " + Files.ListenError + " (TCP port " + (O.Port + 1) + ")", "error");
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
@@ -178,8 +211,9 @@ public partial class AppCore {
     if (S.Server) SendState();   // tell the peer right away; it wakes its screen when the mouse arrives there
     if (nw == "me" && old != null) Dg.WakeDisplay();   // so the monitor doesn't switch to a sleeping screen
     if (nw == "me") { ReattachMonitors(); FetchFiles(); FetchClip(); }
+    if (nw == "me" && old == "peer" && C.Monitor && !C.Paused && (S.Link?.Up == false || !PeerOnline)) TakeMonitors();
     // The PC on screen sends the switch: many monitors ignore DDC from an input they aren't showing.
-    if (old == "me" && nw == "peer" && C.Monitor && !C.Paused) SwitchMonitor();
+    if (old == "me" && nw == "peer" && C.Monitor && !C.Paused && !(S.Wiz is > 0 and < 5)) SwitchMonitor();   // not before the setup guide has asked whether they share one
     if (C.OnSwitch != "") {
       string pc = nw == "me" ? Name : C.Peer != "" ? C.Peer : screen;
       try { Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + C.OnSwitch + " \"" + pc + "\"\"") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })?.Dispose(); }
@@ -206,7 +240,7 @@ public partial class AppCore {
   public void SetOnSwitch(string script) { C.OnSwitch = (script ?? "").Trim(); SaveConfig(); }
   public void SetFiles(bool on) {
     if (C.Files == on) return;
-    C.Files = on; SaveConfig(); if (!on) { S.Offer = null; Files.Offer(null); } SendState();
+    C.Files = on; SaveConfig(); if (!on) { S.Offer = null; Files.Offer(null); Clip.Offer("", null); S.ClipOffer = null; S.ClipSig = ""; } SendState();
   }
   public void SetFileLimit(string text) {   // MB, 1..1048576; anything else is ignored
     if (int.TryParse((text ?? "").Trim(), out int n) && n >= 1 && n <= 1048576) { C.FileLimitMB = n; SaveConfig(); }
@@ -224,7 +258,10 @@ public partial class AppCore {
   public void OpenLog() { Open("notepad.exe", "\"" + LogPath + "\""); }
   public void OpenDrop() { Directory.CreateDirectory(O.DropDir); Open("explorer.exe", "\"" + O.DropDir + "\""); }
   public void CancelFetch() { Files.Cancel(); }
-  public void OpenPrivacy() { Open("https://github.com/" + UpdateRepo + "/blob/main/PRIVACY.md"); }
+  internal const string Home = "https://github.com/prasanthzodiac/Desk-Glide";
+  public void OpenPrivacy() { Open(Home + "/blob/main/PRIVACY.md"); }
+  public void OpenLicense() { Open(Home + "/blob/main/LICENSE"); }
+  public void OpenAuthor() { Open("https://github.com/prasanthzodiac"); }
   public void OpenHelp() {
     string md = Path.Combine(Install.ExeDir, "README.md");
     if (!File.Exists(md)) { Open("https://github.com/" + UpdateRepo + "#readme"); return; }   // ponytail: README.md ships next to the exe; the web page otherwise
@@ -236,6 +273,7 @@ public partial class AppCore {
 public class AppOptions {
   public bool Console, ShowWindow, Tray, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
   public bool Silent;                                               // --install / --uninstall without messages (the Microsoft Store runs it so)
+  public bool NoDesktop, RemoveSettings;                            // --install without the Desktop shortcut; --uninstall with the settings
   public bool Install, Uninstall, ServiceSetup, ServiceRemove, ServiceRepair;   // modes; the Service ones run elevated, started by the app
   public string SetupKey, SetupPeer, SetupPeerName;                 // --service-setup: the pairing key, the other PC's address and name
   public string PairCode;                                           // pair at startup without the window

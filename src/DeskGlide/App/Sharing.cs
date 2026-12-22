@@ -22,12 +22,26 @@ public partial class AppCore {
       return;
     }
     S.ClipBusyAt = null;
+    if (!C.Files) { text = null; img?.Dispose(); img = null; }   // the switch covers text and pictures too
     OfferClip(text, img);
     if (!C.Files) return;
     if (list.Length > 0 && Ps.Eq(string.Join("|", list), S.Pasted)) return;   // the files DeskGlide just put there
+    copied = null;
     if (list.Length == 0) { if (S.Offer != null) { S.Offer = null; Files.Offer(null); SendState(); } return; }
-    long limit = (long)C.FileLimitMB << 20, bytes;
-    long newest = 0; try { bytes = Files.Measure(list, limit, out newest); } catch { bytes = -2; }
+    if (S.Key == null) return;   // nobody to offer them to
+    long limit = (long)C.FileLimitMB << 20;
+    if (S.Offer != null) { S.Offer = null; Files.Offer(null); SendState(); }   // the earlier copy is no longer on the clipboard
+    copied = System.Threading.Tasks.Task.Run(() => {
+      long newest = 0, bytes; try { bytes = Files.Measure(list, limit, out newest); } catch { bytes = -2; }
+      return (list, bytes, newest);
+    });
+    copied.Wait(50); OfferCopied();   // nearly always done by now; a big folder or a slow network drive must not stall the mouse
+  }
+  System.Threading.Tasks.Task<(string[] List, long Bytes, long Newest)> copied;   // the newest copy only: an earlier one still being measured is dropped
+  void OfferCopied() {
+    if (copied == null || !copied.IsCompleted) return;
+    var (list, bytes, newest) = copied.Result; copied = null; long limit = (long)C.FileLimitMB << 20;
+    if (!C.Files) return;
     if (bytes < 0) {
       S.Offer = null; Files.Offer(null); SendState();
       S.FileErr = true; S.FileMsg = bytes == -1 ? "The files you copied are over the " + Rules.SizeText(limit) + " limit (Settings), so they stay here." : "DeskGlide can't read the files you copied.";
@@ -53,7 +67,7 @@ public partial class AppCore {
 
   void FetchClip() {   // the mouse arrived here (Link): pull the text or picture copied on the other PC
     var o = S.PeerClip;
-    if (!LinkUsed || o == null || o.Id == "" || o.Id == S.ClipGot || Clip.Status == "busy" || S.PeerAddr == null) return;
+    if (!LinkUsed || !C.Files || o == null || o.Id == "" || o.Id == S.ClipGot || Clip.Status == "busy" || S.PeerAddr == null) return;
     S.ClipGot = o.Id; Clip.Fetch(S.PeerAddr.ToString(), O.PeerPort + 1, S.Key, o.Id, AskReverse());
   }
 

@@ -10,7 +10,7 @@ public partial class AppCore {
   static readonly string[] UpdateFiles = { "DeskGlide.exe", "README.md", "LICENSE" };   // what an update replaces in the app folder
 
   void PollUpdate() {
-    if (UpdateRepo == "" || Install.Packaged) return;   // from the Store: the Store updates it
+    if (UpdateRepo == "" || Install.Packaged || (!Agreed && !Paired)) return;   // from the Store: the Store updates it. A new user agrees first
     var u = S.Upd;
     if (u == null) {   // a minute after start, then daily
       if ((DateTime.UtcNow - S.StartedAt).TotalSeconds < 60 || Ps.NowMs - C.UpdateAt < 86400000) return;
@@ -64,7 +64,7 @@ public partial class AppCore {
       }
       return null;
     } catch (Exception e) {
-      foreach (string f in moved) try { File.Copy(Path.Combine(bak, f), Path.Combine(to, f), true); } catch { }
+      foreach (string f in moved) try { File.Move(Path.Combine(bak, f), Path.Combine(to, f), true); } catch { }   // a move: works on a full disk too
       return e.Message;
     }
   }

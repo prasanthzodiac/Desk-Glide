@@ -43,6 +43,8 @@ public class Config {
   public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
   public long PeerT;                                  // DeskGlide 6: the newest timestamp seen from the other PC (Rules.Fresh)
   public bool PeerEnc;                                // the other PC reads encrypted state messages ('enc' in cx)
+  public int Agreed;                                  // the AppCore.Policy this user agreed to (this PC only)
+  public bool SetupDone;                              // the setup guide was finished or skipped here
   public bool WasBad { get; private set; }            // Load couldn't read the file: it is now config.json.bad, these are the defaults (a property: not saved)
   public JsonObject Extra = new();   // unknown properties, kept as they were
 

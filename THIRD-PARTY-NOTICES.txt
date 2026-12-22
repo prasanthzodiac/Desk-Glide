@@ -40,6 +40,16 @@ Opus open-source contributors. The source code for these libraries is freely ava
 at https://gitlab.xiph.org/xiph/opus/-/tags/v1.5.2, and all binaries are being
 redistributed to you under the same terms of the general Opus license dictated above.
 
+==== Files of .NET for Windows under Microsoft's own licenses ====
+
+https://github.com/dotnet/core/blob/main/license-information-windows.md
+
+- The .NET runtime inside DeskGlide.exe (coreclr), PresentationNative_cor3.dll, vcruntime140_cor3.dll, wpfgfx_cor3.dll:
+  .NET Library License, https://dotnet.microsoft.com/dotnet_library_license.htm
+- D3DCompiler_47_cor3.dll: Windows SDK License, https://learn.microsoft.com/legal/windows-sdk/license
+
+Everything else of .NET is under the MIT license below.
+
 ==== .NET runtime, WPF and Windows Forms (MIT), https://github.com/dotnet ====
 
 The MIT License (MIT)

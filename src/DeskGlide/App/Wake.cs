@@ -102,6 +102,6 @@ public partial class AppCore {
   public string OpenFirewall() {
     Open("control.exe", "/name Microsoft.WindowsFirewall /page pageConfigureApps");
     return "In the window that opened, click Change settings, find DeskGlide (or click Allow another app and pick " + Environment.ProcessPath
-      + "), tick Private, then OK. Do the same on " + PeerLabel + ".";
+      + "), tick Private, then OK. Do the same on " + PeerLabel + ".\n\nBoth PCs also need to treat your network as private: Windows Settings > Network & internet > the network's properties > Private network.";
   }
 }

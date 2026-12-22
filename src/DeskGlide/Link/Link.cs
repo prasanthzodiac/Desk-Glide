@@ -228,7 +228,7 @@ public class Link {
       if (NoInject) Geo.Move(local, ref cx, ref cy, dx, dy, '\0', 0);   // the self-test's pointer
       if ((dx != 0 || dy != 0) && Sender && Up && HasRemote && !Blocked()) {
         int x, y; Cursor(out x, out y); double f = Geo.Leave(local, x, y, dx, dy, Dir, Dead);
-        if (f >= 0) Enter(f, x, y);
+        if (!Recoil(f, x, y, dx, dy) && f >= 0) Enter(f, x, y);
       } else if ((dx != 0 || dy != 0) && Sender && !Up) { int x, y; Cursor(out x, out y); if (Geo.Leave(local, x, y, dx, dy, Dir, Dead) >= 0) EdgeBump = true; }
       return;
     }
@@ -236,7 +236,7 @@ public class Link {
     if (dx != 0 || dy != 0) {
       double s = Geo.Scale(Speed, localDpi, Geo.DpiAt(remote, mx, my));
       if (relMode) co.Add(dx * s, dy * s);
-      else { double f = Geo.Move(remote, ref mx, ref my, dx * s, dy * s, Geo.Opp(Dir), Dead); if (f >= 0) { dirty = true; Flush(); Return(f, true, "the pointer crossed the edge back"); return; } }
+      else { double f = Geo.Move(remote, ref mx, ref my, dx * s, dy * s, Geo.Opp(Dir), Dead); if (!Recoil(f, mx, my, dx * s, dy * s) && f >= 0) { dirty = true; Flush(); Return(f, true, "the pointer crossed the edge back"); return; } }
       dirty = true;
     }
     for (int b = 0; b < 5; b++) {
@@ -258,9 +258,20 @@ public class Link {
     }
     Rel(new[] { (byte)'K', (byte)sc, (byte)((up ? 1 : 0) | ((fl & 1) != 0 ? 2 : 0)), (byte)vk, (byte)before });
   }
+  // Just across, the pointer is on the outermost pixels, where the hand's recoil would take it straight back. Until it has
+  // been 24 pixels in, going back needs a push of 40: one flick is enough, a twitch isn't.
+  bool fresh; double push; int ax, ay;
+  void Arrive(int x, int y) { fresh = true; push = 0; ax = x; ay = y; }
+  bool Recoil(double f, double x, double y, double dx, double dy) {   // f >= 0: it is pushing at the edge it came in by
+    if (!fresh) return false;
+    bool s = Dir == 'l' || Dir == 'r';
+    if (Math.Abs(s ? x - ax : y - ay) > 24) { fresh = false; return false; }
+    push = f >= 0 ? push + Math.Abs(s ? dx : dy) : 0;
+    return f >= 0 && push < 40;
+  }
   void Enter(double f, int x, int y) {
     int ex, ey; Geo.Entry(remote, Geo.Opp(Dir), f, out ex, out ey);
-    mx = ex + 0.5; my = ey + 0.5; localDpi = Geo.DpiAt(local, x, y); relMode = Game && remoteGame; co = new Coalescer(); dirty = false; hn = 0;
+    Arrive(ex, ey); mx = ex + 0.5; my = ey + 0.5; localDpi = Geo.DpiAt(local, x, y); relMode = Game && remoteGame; co = new Coalescer(); dirty = false; hn = 0;
     for (int vk = 8; vk < 255; vk++) phys[vk] = Down(vk);
     mods = 0; for (int b = 0; b < 8; b++) { int vk = KeyMap.Vk[b]; phys[vk] = Down(vk); if (phys[vk]) mods |= 1 << b; }   // held while crossing: the first key carries them
     long now = Ms; dragUp = false; Active = true; fwdAt = now; hwKb = new HookWatch(RawKb, HookKb, now); hwMs = new HookWatch(RawMs, HookMs, now); Hooks(true);
@@ -271,7 +282,7 @@ public class Link {
     if (!Active) return;
     Active = false; dirty = false; Hooks(false);
     if (tell) Rel(new[] { (byte)'L' });
-    if (f >= 0) { int x, y; Geo.Entry(local, Dir, f, out x, out y); if (NoInject) SetCursor(x, y); else SetCursorPos(x, y); }
+    if (f >= 0) { int x, y; Geo.Entry(local, Dir, f, out x, out y); Arrive(x, y); if (NoInject) SetCursor(x, y); else SetCursorPos(x, y); }
     ReleaseLocal();
     Note("keyboard and mouse back on this PC (" + why + ")");
   }
