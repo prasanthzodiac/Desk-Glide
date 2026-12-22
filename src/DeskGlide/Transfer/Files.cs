@@ -208,7 +208,7 @@ public static class Files {
         var files = ParseList(stage, man, tops); long total = 0;
         foreach (var f in files) total += f.Value;
         Total = total;
-        if (Total > limit) throw new Refused("the files are larger than the limit set in Settings");
+        if (Total > limit) throw new Refused("the files are larger than the limit on the Copy files page");
         if (sig != null) File.WriteAllText(listPath, man);   // from here on a cut keeps what arrived
         for (int i = si; i < files.Count; i++) {
           var f = files[i]; long left = f.Value;

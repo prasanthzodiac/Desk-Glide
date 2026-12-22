@@ -66,7 +66,7 @@ public static partial class SelfTest {
     eng.VersionMsg = "DeskGlide on PC-B is older."; Check(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false) == "DeskGlide on PC-B is older.", "link status: version mismatch");
     L5.KmHost = ""; Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, eng, false), "Choose the PC"), "link status: no keyboard PC");
     L5.Link = false; Check(M(Rules.LinkStatus("PC-A", L5, true, true, 5, null, false), "^Off"), "link status: off");
-    // admin control: the service's status line, the card's texts on both PCs
+    // admin control: the service's status line, the page's texts on both PCs
     var sv = Rules.SvcState("ok enabled=1 paired=1 link=1 up=1 controlled=1 helper=1 sas=1 peer=PC-A refused=0 dropped=0");
     Check(sv["controlled"] == "1" && Rules.SvcOn(sv) && !Rules.SvcOn(Rules.SvcState("ok enabled=1 paired=0")) && !Rules.SvcOn(Rules.SvcState("ok enabled=0 paired=1")) && Rules.SvcState("refused") == null && Rules.SvcState("") == null, "service status parsed");
     L5.Link = true; L5.KmHost = "PC-A"; L5.Peer = "PC-A";   // seen from PC-B

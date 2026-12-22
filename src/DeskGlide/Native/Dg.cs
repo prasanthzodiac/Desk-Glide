@@ -32,9 +32,6 @@ public static class Dg {
     p.AddArc(x + w - d, y + h - d, d, d, 0, 90); p.AddArc(x, y + h - d, d, d, 90, 90);
     p.CloseFigure(); return p;
   }
-  public static byte[] IconPng(int size, int state) {
-    using (var b = DrawIcon(size, state)) using (var ms = new MemoryStream()) { b.Save(ms, ImageFormat.Png); return ms.ToArray(); }
-  }
   // DeskGlide's logo, 256 px (build/logo/deskglide.svg). DrawIcon above is the status icon: which PC is on the monitor.
   public static Stream Brand() { return typeof(Dg).Assembly.GetManifestResourceStream("logo.png"); }
 
@@ -43,7 +40,10 @@ public static class Dg {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
   [StructLayout(LayoutKind.Sequential)] struct RECT { public int l, t, r, b; }
   [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
-  public static void DarkTitle(IntPtr h, bool dark) { int v = dark ? 1 : 0; DwmSetWindowAttribute(h, 20, ref v, 4); }   // DWMWA_USE_IMMERSIVE_DARK_MODE
+  public static void DarkTitle(IntPtr h, bool dark, string color) {
+    int v = dark ? 1 : 0; DwmSetWindowAttribute(h, 20, ref v, 4);   // DWMWA_USE_IMMERSIVE_DARK_MODE
+    v = ColorTranslator.ToWin32(ColorTranslator.FromHtml(color)); DwmSetWindowAttribute(h, 35, ref v, 4);   // DWMWA_CAPTION_COLOR; Windows 10 ignores it
+  }
   public static int[] FrameRect(IntPtr h) {   // the window's visible bounds in screen pixels (no invisible resize border)
     RECT r; DwmGetWindowAttribute(h, 9, out r, 16); return new[] { r.l, r.t, r.r - r.l, r.b - r.t };
   }

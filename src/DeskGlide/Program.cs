@@ -59,7 +59,8 @@ static class Program {
     }
   }
 
-  // --shot <png> [--theme light|dark]: the window rendered off screen to a PNG, then quit. Safe beside a running DeskGlide:
+  // --shot <png> [--theme light|dark] [--page sound, or 1 to 6 for the setup guide]
+  // [--demo me|peer: as if connected, for the README]: the window rendered off screen to a PNG, then quit. Safe beside a running DeskGlide:
   // no mutex, no core.Start (sockets, hooks, audio, hotkeys), and the settings are read from a copy in %TEMP%, so nothing
   // in %APPDATA%\DeskGlide is written. Peer state is what config.json remembers (not online).
   static int Shot(AppOptions o) {
@@ -75,8 +76,10 @@ static class Program {
       core.S.PeerInput = core.C.PeerIn; core.S.PeerInputs = core.C.PeerInputs;
       core.S.IconState = core.C.Paused || core.C.Peer == "" ? 3 : 0;
       core.RefreshMonitors();   // lists them only, no DDC/CI
+      if (o.Demo != null) core.Demo(o.Demo);
       var win = new MainWindow(core, false, true);
       win.ShowWindow();
+      if (o.Page != null) win.ShowPage(o.Page);
       var t = new System.Windows.Forms.Timer { Interval = 1500 };   // layout, fonts and images settle first
       t.Tick += (s, e) => { t.Stop(); try { win.SaveShot(png); } finally { System.Windows.Forms.Application.Exit(); } };
       t.Start();

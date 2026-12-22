@@ -6,6 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Brush = System.Windows.Media.Brush;
 using Point = System.Windows.Point;
@@ -16,31 +17,33 @@ namespace DeskGlide;
 // through core.Do, which refreshes the window; the tick refreshes it twice a second too (core.Updated), only while visible.
 public partial class MainWindow : Window {
   readonly AppCore core; readonly bool tray;   // tray: closing hides the window; without one (--console) it quits
-  readonly BitmapSource[] logos;               // the logo per S.IconState
-  bool refreshing; bool? dark; Point? drag; string monSig;
+  readonly (RadioButton Nav, FrameworkElement Page)[] pages;
+  bool refreshing; bool? dark; Point? drag, pointerAt; Border pointerOn; string monSig;
   readonly Dictionary<string, MonRow> monRows = new();
   class MonRow { public CheckBox Cb; public TextBlock Me, MeIn, Peer, PeerIn; }
   readonly List<HRow> healthRows = new();
   class HRow { public Grid G; public System.Windows.Shapes.Ellipse Dot; public TextBlock Area, Text; public Button Fix; public string FixId; }
 
-  static readonly Dictionary<string, string> Light = new() {
-    ["Bg"] = "#F3F3F3", ["Card"] = "#FFFFFF", ["Line"] = "#E5E5E5", ["Line2"] = "#C8C8C8", ["Inset"] = "#F5F5F5", ["Fg"] = "#1B1B1B", ["Fg2"] = "#5E5E5E",
-    ["Btn"] = "#FDFDFD", ["Hover"] = "#0D000000", ["Field"] = "#FFFFFF", ["Accent"] = "#005FB8", ["AccentFg"] = "#FFFFFF", ["AccentSoft"] = "#1F005FB8",
+  // Greys lean to the logo's blue; the accent is the logo's (dark half on light, light half on dark). Text is 4.5:1 or
+  // better on every surface it is used on, the borders of boxes and switches (Line2) 3:1: SelfTest/WindowChecks.cs.
+  internal static readonly Dictionary<string, string> Light = new() {
+    ["Bg"] = "#F6F8FB", ["Side"] = "#EAEEF5", ["NavOn"] = "#FFFFFF", ["Card"] = "#FFFFFF", ["Desk"] = "#DFE6F1", ["Line"] = "#E2E7EF", ["Line2"] = "#838C9B", ["BtnLine"] = "#CBD2DD",
+    ["Inset"] = "#EDF1F7", ["Fg"] = "#161A22", ["Fg2"] = "#525A68", ["Btn"] = "#FFFFFF", ["Hover"] = "#0F1B3A6B", ["Field"] = "#FFFFFF", ["Accent"] = "#1A58DB", ["AccentFg"] = "#FFFFFF",
     ["Good"] = "#0F7B0F", ["Warn"] = "#9D5D00", ["Bad"] = "#C42B1C" };
-  static readonly Dictionary<string, string> Dark = new() {
-    ["Bg"] = "#202020", ["Card"] = "#2B2B2B", ["Line"] = "#383838", ["Line2"] = "#5A5A5A", ["Inset"] = "#242424", ["Fg"] = "#FFFFFF", ["Fg2"] = "#C5C5C5",
-    ["Btn"] = "#373737", ["Hover"] = "#17FFFFFF", ["Field"] = "#1F1F1F", ["Accent"] = "#60CDFF", ["AccentFg"] = "#000000", ["AccentSoft"] = "#3360CDFF",
-    ["Good"] = "#6CCB5F", ["Warn"] = "#FCE100", ["Bad"] = "#FF99A4" };
+  internal static readonly Dictionary<string, string> Dark = new() {
+    ["Bg"] = "#1B1F27", ["Side"] = "#14171E", ["NavOn"] = "#2A303C", ["Card"] = "#252A34", ["Desk"] = "#161A21", ["Line"] = "#343B48", ["Line2"] = "#7E8899", ["BtnLine"] = "#485163",
+    ["Inset"] = "#1A1E26", ["Fg"] = "#F1F4F9", ["Fg2"] = "#B3BBC9", ["Btn"] = "#323947", ["Hover"] = "#14DCE8FF", ["Field"] = "#1A1E26", ["Accent"] = "#5CC3FF", ["AccentFg"] = "#06203A",
+    ["Good"] = "#6CCB5F", ["Warn"] = "#F2C14B", ["Bad"] = "#FF99A4" };
 
   public MainWindow(AppCore core, bool tray, bool shot = false) {
     this.core = core; this.tray = tray;
     InitializeComponent();
+    pages = new (RadioButton, FrameworkElement)[] { (NHome, PHome), (NKeys, PKeys), (NMon, PMon), (NSound, PSound), (NFiles, PFiles), (NPair, PPair), (NSet, PSet), (NHelp, PHelp) };
     System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);   // typing works under the WinForms message loop
     new WindowInteropHelper(this).EnsureHandle();
-    logos = Enumerable.Range(0, 4).Select(i => (BitmapSource)BitmapFrame.Create(new MemoryStream(Dg.IconPng(176, i)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)).ToArray();
-    using (var br = Dg.Brand()) WizLogo.Source = BigLogo.Source = BitmapFrame.Create(br, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-    Ver.Text = "DeskGlide " + AppCore.Version + "  -  " + core.Name + (core.O.DryRun ? "  -  dry run" : "");
-    if (shot) { WindowStartupLocation = WindowStartupLocation.Manual; Left = -20000; Top = 0; if (core.S.Key != null) Height = 1500; ShowActivated = false; ShowInTaskbar = false; }   // drawn off screen, never takes focus
+    using (var br = Dg.Brand()) Logo.Source = WizLogo.Source = BigLogo.Source = BitmapFrame.Create(br, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+    Ver.Text = "DeskGlide " + AppCore.Version + " on " + core.Name + (core.O.DryRun ? " (dry run)" : "");
+    if (shot) { WindowStartupLocation = WindowStartupLocation.Manual; Left = -20000; Top = 0; ShowActivated = false; ShowInTaskbar = false; }   // drawn off screen, never takes focus
     Wire();
     Closing += (s, e) => { if (this.tray) { e.Cancel = true; Hide(); } else System.Windows.Forms.Application.Exit(); };   // the tray's Quit ends DeskGlide
     ApplyTheme();
@@ -55,6 +58,16 @@ public partial class MainWindow : Window {
     Refresh();
   }
 
+  void ShowPage(RadioButton nav) {
+    foreach (var (n, page) in pages) ShowIf(page, n == nav);
+    Scroller.ScrollToTop(); Refresh();
+  }
+  // --shot --page: a page by the start of its name, or a step of the setup guide by its number
+  public void ShowPage(string name) {
+    if (int.TryParse(name, out int step)) { ShowWizard(step); Refresh(); return; }
+    foreach (var (n, _) in pages) if (((string)n.Content).StartsWith(name, StringComparison.OrdinalIgnoreCase)) n.IsChecked = true;
+  }
+
   // ---------- user actions (DeskGlide.ps1's On ...) ----------
   void On(Action a) { if (!refreshing) core.Do(a); }   // Refresh setting a box isn't a click
   void Toggle(ToggleButton b, Action<bool> set) { b.Checked += (s, e) => On(() => set(true)); b.Unchecked += (s, e) => On(() => set(false)); }
@@ -65,6 +78,10 @@ public partial class MainWindow : Window {
   void OnEnter(TextBox t, Action<string> a) { t.KeyDown += (s, e) => { if (e.Key == Key.Return) On(() => a(t.Text)); }; }
 
   void Wire() {
+    foreach (var (n, _) in pages) n.Checked += (s, e) => ShowPage(n);
+    ShowPage(NHome);
+    Click(GoPair, () => NPair.IsChecked = true);
+    Click(SwitchHome, core.SwitchMonitor);
     Toggle(MonToggle, core.SetMonitor);
     Toggle(PauseToggle, core.SetPaused);
     Toggle(DetachToggle, core.SetDetach);
@@ -144,7 +161,7 @@ public partial class MainWindow : Window {
   void ShowWizard(int step) {
     var S = core.S; S.Wiz = step; bool inWiz = step > 0;
     foreach (var (panel, wiz, main) in new (FrameworkElement, Border, Border)[] { (PairPanel, PairHostWiz, PairHostMain), (HpPanel, HpHostWiz, HpHostMain), (KmPanel, KmHostWiz, KmHostMain) }) {
-      var to = inWiz ? wiz : main;   // the setup guide borrows these from the cards
+      var to = inWiz ? wiz : main;   // the setup guide borrows these from the pages
       if (panel.Parent != to) { ((Border)panel.Parent).Child = null; to.Child = panel; }
     }
     ShowIf(Wiz, inWiz); ShowIf(Main, !inWiz);
@@ -164,7 +181,7 @@ public partial class MainWindow : Window {
     if (d == dark) return;
     dark = d; var bc = new BrushConverter();
     foreach (var kv in d ? Dark : Light) Resources[kv.Key] = bc.ConvertFromString(kv.Value);
-    Dg.DarkTitle(new WindowInteropHelper(this).Handle, d);
+    Dg.DarkTitle(new WindowInteropHelper(this).Handle, d, (d ? Dark : Light)["Side"]);
   }
   Brush B(string k) { return (Brush)Resources[k]; }
   static void ShowIf(UIElement e, bool c) { e.Visibility = c ? Visibility.Visible : Visibility.Collapsed; }
@@ -185,25 +202,25 @@ public partial class MainWindow : Window {
     const string tick = "\uE73E", wait = "\uE712";   // Segoe Fluent Icons: check mark, clock
 
     // header
-    Logo.Source = logos[S.IconState];
     Heading.Text = S.Key == null ? "Not paired" : pairing ? "Pairing..." : online ? "Connected to " + peer : "Looking for " + peer + "...";
     string mouse = S.Active == "me" ? "The mouse is on this PC (" + me + ")." : S.Active == "peer" ? "The mouse is on " + (paired ? peer : S.ActiveName) + "."
       : C.Link ? "Waiting for keyboard and mouse sharing to connect." : "Waiting for Synergy to report where the mouse is.";
     Sub.Text = C.Paused ? "Paused: the monitor and sound stay as they are. " + mouse : S.Key == null ? "Pair with your other PC to get started."
       : pairing ? "Waiting for the other PC..." : !online ? "Make sure " + peer + " is on, running DeskGlide, and on the same network (or set its address in Settings)." : mouse;
     Dot.Fill = B(C.Paused || S.Key == null ? "Fg2" : online ? "Good" : "Warn");
+    NavState.Text = C.Paused ? "Paused" : S.Key == null ? "Not paired" : pairing ? "Pairing..." : online ? "Connected" : "Looking...";
 
     // layout
     var L = core.CurrentLayout(); var lay = L.Show; string dir = (lay?.Dir ?? "").ToLowerInvariant();
-    BoxMeName.Text = me; BoxMeTag.Text = "This PC" + (S.Active == "me" ? "  -  mouse" : "");
-    BoxMe.BorderBrush = B("Accent"); BoxMe.Background = B(S.Active == "me" ? "AccentSoft" : "Inset");
-    ShowIf(BoxPeer, paired); ShowIf(LayEdit, paired);
+    BoxMeName.Text = me;
+    Lit(BoxMe, S.Active == "me"); Lit(BoxPeer, S.Active == "peer");
+    ShowIf(BoxPeer, paired); ShowIf(LayEdit, paired); ShowIf(GoPair, !paired);
     if (drag == null) {
       var (row, col) = dir switch { "left" => (1, 0), "up" => (0, 1), "down" => (2, 1), _ => (1, 2) };
       Grid.SetRow(BoxPeer, row); Grid.SetColumn(BoxPeer, col);
     }
-    BoxPeerName.Text = peer; BoxPeerTag.Text = S.Active == "peer" ? "mouse" : lay == null ? "drag me" : "";
-    BoxPeer.Background = B(S.Active == "peer" ? "AccentSoft" : "Inset");
+    BoxPeerName.Text = peer; BoxPeerTag.Text = lay == null ? "Drag to its side" : "";
+    PlacePointer(S.Active == "me" ? BoxMe : S.Active == "peer" ? BoxPeer : null);
     LayLabel.Text = "Where is " + peer + "?";
     LayLeft.IsChecked = dir == "left"; LayRight.IsChecked = dir == "right"; LayUp.IsChecked = dir == "up"; LayDown.IsChecked = dir == "down";
     string edge = dir switch { "left" => "LEFT", "right" => "RIGHT", "up" => "TOP", _ => "BOTTOM" };
@@ -259,9 +276,14 @@ public partial class MainWindow : Window {
     for (int i = 0; i < healthRows.Count; i++) {
       var r = healthRows[i]; bool has = i < hs.Count; ShowIf(r.G, has); if (!has) continue;
       var h = hs[i];
-      r.Dot.Fill = B(h.Color == "good" ? "Good" : h.Color == "warn" ? "Warn" : h.Color == "bad" ? "Bad" : "Fg2");
+      r.Dot.Fill = B(HealthBrush(h));
       r.Area.Text = h.Area; r.Text.Text = h.Text; r.G.ToolTip = h.Detail != "" ? h.Detail : null;
       r.FixId = h.Fix; r.Fix.Content = h.FixText; ShowIf(r.Fix, h.Fix != null);
+    }
+    var mon = hs.First(h => h.Area == "Monitor"); MonWhy.Text = mon.Text; MonDot.Fill = B(HealthBrush(mon));
+    foreach (var (nav, a, b) in new[] { (NKeys, "Keyboard & mouse", "Admin control"), (NMon, "Monitor", ""), (NSound, "Sound", "Microphone"), (NFiles, "Files", "") }) {
+      var bad = hs.Find(h => h.Color == "bad" && (h.Area == a || h.Area == b));   // what the dot in the list is about, on hover
+      nav.Tag = bad == null ? null : B("Bad"); nav.ToolTip = bad == null ? null : bad.Area + ": " + bad.Text;
     }
 
     // sound
@@ -274,15 +296,15 @@ public partial class MainWindow : Window {
     AudioWhy.Text = core.AudioText();
     AudioDot.Fill = B(Dg.SendMode == Dg.Sound || Dg.RecvMode == Dg.Sound ? "Good" : "Fg2");
 
-    // update (footer)
+    // update (under the list), help
     UpdateText.Text = core.UpdateText(); UpdateLink.IsEnabled = S.Newer != null && S.Upd == null;
-    PeerLogText.Text = !paired ? "" : core.PeerLogBusy ? "Getting " + peer + "'s log..." : "Get " + peer + "'s log"; PeerLogGap.Text = paired ? "     " : "";
+    PeerLogText.Text = peer + "'s log"; ShowIf(PeerLogRow, paired); PeerLog.Content = core.PeerLogBusy ? "Getting it..." : "Get log";
     PeerLog.IsEnabled = !core.PeerLogBusy;
 
     // files
     FilesToggle.IsChecked = C.Files; bool fetching = Files.Status == "busy";
-    FileMsg.Text = core.FilesText(); FileMsg.Foreground = B(S.FileErr ? "Bad" : "Fg");
-    ShowIf(FileBar, fetching); ShowIf(CancelBox, fetching);
+    FileMsg.Text = core.FilesText(); FileMsg.Foreground = B(S.FileErr ? "Bad" : "Fg2");
+    ShowIf(FileBar, fetching); ShowIf(CancelFetch, fetching);
     if (fetching && Files.Total > 0) FileBar.Value = (double)Files.Done / Files.Total;
 
     // microphone
@@ -296,7 +318,7 @@ public partial class MainWindow : Window {
     ShowIf(PairedBox, paired); PairedText.Text = "Paired with " + peer;
     Unpair.Content = core.UnpairArmed ? "Click again to unpair" : "Unpair";
     ShowIf(PairPanel, S.Wiz != 0 || !paired);
-    ShowIf(PairChoose, !paired); ShowIf(PairIntro, S.Key == null); ShowIf(ShowCode, S.Key == null);
+    ShowIf(PairChoose, !paired); ShowIf(PairIntro, S.Key == null && S.Wiz == 0); ShowIf(ShowCode, S.Key == null);
     ShowIf(CodeBox, pairing && S.Code != ""); Code.Text = S.Code;
     MyAddrs.Text = S.MyAddrs != "" ? "If the other PC can't find this one, type one of these addresses there:\n" + S.MyAddrs : "";
     ShowIf(EntryBox, S.Code == "");
@@ -312,7 +334,7 @@ public partial class MainWindow : Window {
     // settings
     bool startup = core.StartupOn;
     StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake;
-    HkMsg.Text = S.HkErr != "" ? S.HkErr : "The mouse stays where it is."; HkMsg.Foreground = B(S.HkErr != "" ? "Bad" : "Fg2");
+    HkMsg.Text = S.HkErr != "" ? S.HkErr : "The mouse stays where it is, for both."; HkMsg.Foreground = B(S.HkErr != "" ? "Bad" : "Fg2");
     Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe);
     Put(FileLimit, C.FileLimitMB.ToString()); Put(PanicKey, C.PanicKey);
     RoleText.Text = C.Link ? "Not used: DeskGlide shares the keyboard and mouse itself." : S.Server ? "This PC is the Synergy server. Log: " + S.Log
@@ -330,23 +352,44 @@ public partial class MainWindow : Window {
       PeerTick.Text = pi != 0 ? tick : wait; PeerTick.Foreground = B(pi != 0 ? "Good" : "Fg2");
       W3Msg.Text = mi != 0 && pi != 0 ? "Both inputs learned. The monitor now follows your mouse." : mi == 0 ? "Move the mouse to this PC and wait a few seconds."
         : "Now move the mouse to " + peer + ". If the screen doesn't follow, press the monitor's input button.";
-      string hp = C.Hp != "" ? "Headphones: on " + (Ps.Eq(C.Hp, me) ? "this PC" : C.Hp) + "." : "Headphones: not set. Choose them in the Sound card any time.";
+      string hp = C.Hp != "" ? "Headphones: on " + (Ps.Eq(C.Hp, me) ? "this PC" : C.Hp) + "." : "Headphones: not set. Choose them on the Sound page any time.";
       string km = C.KmHost != "" ? "Keyboard and mouse: plugged into " + (Ps.Eq(C.KmHost, me) ? "this PC" : C.KmHost) + ", shared " + (C.Link ? "by DeskGlide" : "by Synergy") + "."
-        : "Keyboard and mouse: not set. Choose in the Keyboard & mouse card.";
-      Summary.Text = (paired ? "Paired with " + peer + "." : "Not paired yet. Pair in the Pairing card.") + "\n" + km
+        : "Keyboard and mouse: not set. Choose on the Keyboard & mouse page.";
+      Summary.Text = (paired ? "Paired with " + peer + "." : "Not paired yet. Pair on the Pairing page.") + "\n" + km
         + "\nMonitor: this PC on " + Rules.InputName(mi) + ", " + peer + " on " + Rules.InputName(pi) + ".\n" + hp;
     }
   }
 
-  void AddHealthRow() {   // a line of the Health card: dot, area, short text, and a fix button under it when there is one
-    var r = new HRow { G = new Grid { Margin = new Thickness(0, 6, 0, 0), Background = System.Windows.Media.Brushes.Transparent } };   // transparent: the tooltip shows anywhere on the line
-    r.G.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); r.G.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(134) }); r.G.ColumnDefinitions.Add(new ColumnDefinition());
-    r.G.RowDefinitions.Add(new RowDefinition()); r.G.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-    r.Dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 6, 10, 0), VerticalAlignment = VerticalAlignment.Top };
-    r.Area = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-    r.Text = Styled(new TextBlock { Margin = new Thickness(0, 1.5, 0, 0) }, "Sub");
-    r.Fix = new Button { Padding = new Thickness(10, 2, 10, 3), FontSize = 12.5, Margin = new Thickness(0, 5, 0, 2), HorizontalAlignment = HorizontalAlignment.Left };
-    Grid.SetColumn(r.Area, 1); Grid.SetColumn(r.Text, 2); Grid.SetColumn(r.Fix, 1); Grid.SetColumnSpan(r.Fix, 2); Grid.SetRow(r.Fix, 1);
+  static string HealthBrush(HealthRow h) { return h.Color switch { "good" => "Good", "warn" => "Warn", "bad" => "Bad", _ => "Fg2" }; }
+
+  void Lit(Border box, bool on) {   // the screen that has the mouse is lit
+    box.Background = B(on ? "Accent" : "Card"); box.BorderBrush = B(on ? "Accent" : "Line2");
+    TextElement.SetForeground(box, B(on ? "AccentFg" : "Fg"));
+  }
+
+  void PlacePointer(Border box) {   // the pointer glides to the other screen when the mouse went there
+    if (drag != null) return;
+    bool show = box != null && box.IsVisible;
+    Pointer.Visibility = show ? Visibility.Visible : Visibility.Hidden;
+    if (!show) { pointerAt = null; return; }
+    LayoutGrid.UpdateLayout();
+    var p = box.TranslatePoint(new Point(box.ActualWidth - 34, box.ActualHeight - 32), LayoutGrid);
+    if (p == pointerAt) return;
+    bool glide = pointerAt != null && box != pointerOn && SystemParameters.ClientAreaAnimation;   // Windows' "Animation effects"
+    pointerAt = p; pointerOn = box; var t = (TranslateTransform)Pointer.RenderTransform;
+    DoubleAnimation To(double v) { return glide ? new DoubleAnimation(v, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } } : null; }
+    t.BeginAnimation(TranslateTransform.XProperty, To(p.X)); t.BeginAnimation(TranslateTransform.YProperty, To(p.Y));
+    if (!glide) { t.X = p.X; t.Y = p.Y; }
+  }
+
+  void AddHealthRow() {   // a line of Home's Health: dot, area, short text, and a fix button when there is one
+    var r = new HRow { G = new Grid { MinHeight = 32, Background = System.Windows.Media.Brushes.Transparent } };   // transparent: the tooltip shows anywhere on the line
+    foreach (var w in new[] { GridLength.Auto, new GridLength(170), new GridLength(1, GridUnitType.Star), GridLength.Auto }) r.G.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+    r.Dot = Styled(new System.Windows.Shapes.Ellipse { Margin = new Thickness(1, 1, 11, 0), VerticalAlignment = VerticalAlignment.Center }, "StateDot");
+    r.Area = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    r.Text = Styled(new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center }, "Sub");
+    r.Fix = new Button { Padding = new Thickness(12, 3, 12, 4), FontSize = 13, Margin = new Thickness(12, 2, 0, 2), VerticalAlignment = VerticalAlignment.Center };
+    Grid.SetColumn(r.Area, 1); Grid.SetColumn(r.Text, 2); Grid.SetColumn(r.Fix, 3);
     r.G.Children.Add(r.Dot); r.G.Children.Add(r.Area); r.G.Children.Add(r.Text); r.G.Children.Add(r.Fix);
     r.Fix.Click += (s, e) => On(() => RunFix(r.FixId));
     HealthList.Children.Add(r.G); healthRows.Add(r);
@@ -362,26 +405,27 @@ public partial class MainWindow : Window {
     }
   }
 
-  void BuildMonRows() {   // one row per monitor in the Monitor card, rebuilt when the monitors change
+  void BuildMonRows() {   // one row per monitor on the Monitor page, rebuilt when the monitors change
     string sig = string.Join(",", core.S.Mons.Select(m => m.Id + "=" + m.Name));
     if (sig == monSig) return;
     monSig = sig; MonList.Children.Clear(); monRows.Clear();
     foreach (var m in core.S.Mons) {
-      var box = Styled(new Border { Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 8) }, "InsetBox");
+      var box = Styled(new Border(), "Row");
       var sp = new StackPanel(); box.Child = sp;
       var head = new StackPanel();
       head.Children.Add(new TextBlock { Text = m.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
       head.Children.Add(Styled(new TextBlock { Text = "Switch with the mouse" }, "Sub"));
       var cb = Styled(new CheckBox { Content = head, ToolTip = "Switch this monitor with the mouse" }, "Switch");
+      System.Windows.Automation.AutomationProperties.SetName(cb, "Switch " + m.Name + " with the mouse");
       string id = m.Id; cb.Click += (s, e) => core.Do(() => core.SetMonitorSwitches(id, cb.IsChecked == true));
       sp.Children.Add(cb);
       var g = new Grid { Margin = new Thickness(0, 8, 0, 0) };
-      g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+      g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition());
       var row = new MonRow { Cb = cb };
       for (int i = 0; i < 2; i++) {
         g.RowDefinitions.Add(new RowDefinition());
         var a = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, i * 4, 0, 0) };
-        var b = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, i * 4, 0, 0) };
+        var b = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(24, i * 4, 0, 0) };
         Grid.SetRow(a, i); Grid.SetRow(b, i); Grid.SetColumn(b, 1); g.Children.Add(a); g.Children.Add(b);
         if (i == 0) { row.Me = a; row.MeIn = b; } else { row.Peer = a; row.PeerIn = b; }
       }
@@ -392,6 +436,8 @@ public partial class MainWindow : Window {
   // --shot: the window's content rendered off screen, under a title bar drawn like Windows 11's
   public void SaveShot(string path) {
     var root = (Panel)Content; root.Background = Background;
+    if (Main.IsVisible) Height += Scroller.ScrollableHeight;   // the whole page
+    UpdateLayout();
     int w = (int)root.ActualWidth, h = (int)root.ActualHeight;
     var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); rtb.Render(root);
     var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
@@ -401,9 +447,9 @@ public partial class MainWindow : Window {
     using var bmp = new Bitmap(w, h + bar);
     using (var g = Graphics.FromImage(bmp)) {
       g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; g.SmoothingMode = SmoothingMode.AntiAlias;
-      g.Clear(ColorTranslator.FromHtml(dark == true ? "#202020" : "#F3F3F3")); g.DrawImage(body, 0, bar, w, h);
+      g.Clear(ColorTranslator.FromHtml((dark == true ? Dark : Light)["Side"])); g.DrawImage(body, 0, bar, w, h);
       using (var br = Dg.Brand()) using (var ic = System.Drawing.Image.FromStream(br)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(ic, 10, 8, 16, 16); }
-      using var fb = new SolidBrush(ColorTranslator.FromHtml(dark == true ? "#FFFFFF" : "#1B1B1B"));
+      using var fb = new SolidBrush(ColorTranslator.FromHtml((dark == true ? Dark : Light)["Fg"]));
       using var font = new Font("Segoe UI", 9); using var glyphs = new Font("Segoe Fluent Icons", 7.5f);
       g.DrawString("DeskGlide", font, fb, 34, 8);
       int i = 0; foreach (char c in "\uE8BB\uE922\uE921") g.DrawString(c.ToString(), glyphs, fb, w - 30 - 46 * i++, 11);   // close, maximize, minimize

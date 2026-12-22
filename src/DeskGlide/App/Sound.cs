@@ -33,7 +33,7 @@ public partial class AppCore {
     if (hpHere == null) return;
     switch (hpSense.Step(hpHere.Value, Ps.NowMs, Name, C)) {
       case "here": SetHp(Name); Say("Headphones plugged into " + Name + ": sound comes here now.", "info"); break;
-      case "gone": Say("Headphones unplugged from " + Name + ". Sound still comes here; if you moved them, choose their PC in the Sound card.", "info"); break;
+      case "gone": Say("Headphones unplugged from " + Name + ". Sound still comes here; if you moved them, choose their PC on the Sound page.", "info"); break;
     }
   }
   public void SetHpAuto(bool on) { if (C.HpAuto != on) { C.HpAuto = on; SaveConfig(); } }   // headphones plugged in here take the setting; this PC only
@@ -51,7 +51,7 @@ public partial class AppCore {
     Dg.MuteOthers(false, Environment.ProcessId); File.Delete(mutedPath);
   }
 
-  // The Sound card's text: the VB-Cable warning first, else why sound plays or not, and how late
+  // The Sound page's text: the VB-Cable warning first, else why sound plays or not, and how late
   public string AudioText() {
     string w = Rules.OutWarning(S.OutCable, S.OutName, PeerOnline && S.PeerOutCable, PeerLabel, C.Audio);
     if (w != "") return w;

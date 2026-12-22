@@ -137,7 +137,7 @@ public partial class AppCore {
   }
   public bool UnpairArmed { get { return S.UnpairAt != null && (DateTime.UtcNow - S.UnpairAt.Value).TotalSeconds < 5; } }   // the button reads "Click again to unpair"
   public void UnpairClick() { if (UnpairArmed) Unpair(); else S.UnpairAt = DateTime.UtcNow; }
-  public void UseAddress(string text) {   // the other PC's address, typed in the pairing card or Settings
+  public void UseAddress(string text) {   // the other PC's address, typed in the Pairing page or Settings
     string a = Rules.ParseAddress(text);
     if (a == null) { S.AddrErr = "That isn't an address. Type an IP address like 192.168.1.20, or the PC's name."; return; }
     S.AddrErr = "";

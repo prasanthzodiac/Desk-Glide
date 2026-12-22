@@ -140,7 +140,7 @@ public partial class AppCore {
     catch { Say("The files are in " + O.DropDir + ", but the clipboard was busy."); }
   }
 
-  // The Files card's text
+  // The Copy files page's text
   public string FilesText() {
     if (!C.Files) return "Off.";
     if (S.FileMsg != "") return S.FileMsg;

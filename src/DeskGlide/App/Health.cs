@@ -2,12 +2,12 @@ using System.Linq;
 
 namespace DeskGlide;
 
-// A line of the window's Health card. Color: good, warn, bad or off. Detail: the full status text (the tooltip).
+// A line of the window's Health list (Home). Color: good, warn, bad or off. Detail: the full status text (the tooltip).
 // Fix: what its button does ("wake", "firewall", "monitor", "cable", "update", "admin"), FixText its label; null = no button.
 public class HealthRow { public string Area, Color, Text, Detail = "", Fix, FixText; }
 
 public static partial class Rules {
-  // One line per area, from the same state and status texts as the cards. Cheap: it runs with every refresh of the window.
+  // One line per area, from the same state and status texts as the pages. Cheap: it runs with every refresh of the window.
   public static List<HealthRow> Health(string me, Config cfg, AppState s, bool paired, bool online, DateTime now, bool adminInstalled = false, bool adminBusy = false, string adminRepair = null) {
     string peer = Has(cfg.Peer) ? cfg.Peer : "the other PC";
     var o = new List<HealthRow>();
@@ -15,7 +15,7 @@ public static partial class Rules {
 
     // the connection: found, and how good the link is
     var l = s.Link; bool up = l != null && l.Up;
-    if (!paired) Row("Connection", "off", "Not paired yet: use the Pairing card.");
+    if (!paired) Row("Connection", "off", "Not paired yet: use the Pairing page.");
     else if (online) {
       if (up && l.Rtt >= 0) { string q = LinkQuality(l.Rtt, l.Jitter, l.Loss); Row("Connection", q == "Good" ? "good" : q == "Fair" ? "warn" : "bad", "Online, " + q.ToLowerInvariant() + " link (" + Math.Round(l.Rtt) + " ms)"); }
       else Row("Connection", "good", "Online");
@@ -37,7 +37,7 @@ public static partial class Rules {
     else if (s.Synergy) Row(K, "bad", "Synergy is running here: quit it", ls);
     else if (svcOn) Row(K, kmHere ? "bad" : s.Svc["up"] == "1" ? "good" : "warn", kmHere ? "Admin control holds them: turn it off" : s.Svc["up"] == "1" ? "Connected (admin control)" : "Waiting for " + peer, ls);
     else if (online && s.PeerVer < 5) Row(K, "bad", "Update DeskGlide on " + peer, ls);
-    else if (l != null && (Has(l.VersionMsg) || Has(l.InjectError))) Row(K, "bad", "Not working: see the Keyboard & mouse card", ls);
+    else if (l != null && (Has(l.VersionMsg) || Has(l.InjectError))) Row(K, "bad", "Not working: see the Keyboard & mouse page", ls);
     else if (up) Row(K, "good", l.Active ? "On " + peer : l.Controlled ? "In use from " + peer : "Connected", ls);
     else Row(K, "warn", l == null ? "Starting..." : "Waiting for " + peer, ls);
 

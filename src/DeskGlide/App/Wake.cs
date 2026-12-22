@@ -82,7 +82,7 @@ public partial class AppCore {
     else if (C.Wake && Paired && C.PeerMac == "" && (now - S.PeerSeen).TotalSeconds > 30)
       Once("nomac", "Can't wake " + PeerLabel + ": DeskGlide learns its network address once both PCs have been on together.");
   }
-  public void WakePeer() {   // also the Health card's button
+  public void WakePeer() {   // also the Health list's button
     var mac = Wol.ParseMac(C.PeerMac);
     if (mac == null) { Say("Can't wake " + PeerLabel + " yet: DeskGlide learns its network address once both PCs have been on together."); return; }
     S.WakeAt = DateTime.UtcNow;
@@ -97,7 +97,7 @@ public partial class AppCore {
     if (mac == "" || mac == C.PeerMac) return;
     C.PeerMac = mac; SaveConfig(); Say("The network address of " + PeerLabel + " is " + mac + " (to wake it).");
   }
-  // The Health card's fix when the other PC isn't found: Windows' allowed apps list, and what to do there
+  // The Health list's fix when the other PC isn't found: Windows' allowed apps list, and what to do there
   public string OpenFirewall() {
     Open("control.exe", "/name Microsoft.WindowsFirewall /page pageConfigureApps");
     return "In the window that opened, click Change settings, find DeskGlide (or click Allow another app and pick " + Environment.ProcessPath

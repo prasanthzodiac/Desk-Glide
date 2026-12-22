@@ -109,7 +109,7 @@ public partial class AppCore {
   string[] DragGot() { return Files.Status == "ok" && S.FetchedId == dragId ? Files.Result : savedFor == dragId ? S.FileSaved : null; }
   bool DragFailed() { string st = Files.Status; return DragGot() == null && st != "busy" && S.RetryUntil == null && !(st.StartsWith("error") && Files.Cut && S.PeerCx.Contains("resume")); }
   // The button was let go here during the drag: true = drop now. This thread waits for files nearly here (the UI with it,
-  // briefly; a small window on its own thread shows the progress); for longer, no drop and the files card says so.
+  // briefly; a small window on its own thread shows the progress); for longer, no drop and the Copy files page says so.
   bool DragRelease(System.Windows.Forms.DataObject dob) {
     string[] got = DragGot();
     string d = Rules.DragWait(got != null, DragFailed(), Files.Done - Files.From, Files.Total - Files.Done, (DateTime.UtcNow - dragAt).TotalSeconds, DragCap);

@@ -109,36 +109,38 @@ Everything in the guide is also in the main window. On the PC being controlled, 
 
 Windows keeps normal apps, DeskGlide included, out of admin windows, UAC prompts, the lock and sign-in screen and Ctrl+Alt+Del. To control those on the other PC too, do this once **on the PC being controlled** (the one the keyboard and mouse are *not* plugged into), with DeskGlide 5.3.1 or newer running on both PCs:
 
-1. In the **Keyboard & mouse** card, turn on **Control admin windows, UAC prompts and the lock screen on this PC** (or click **Set up admin control...** in step 3 of the setup guide) and read the short explanation.
+1. On the **Keyboard & mouse** page, turn on **Control admin windows, UAC prompts and the lock screen on this PC** (or click **Set up admin control...** in step 3 of the setup guide) and read the short explanation.
 2. Windows asks for permission (UAC): use this PC's own keyboard and mouse to click **Yes**. A DeskGlide admin window opens, installs the service and contacts the other PC.
-3. The admin window shows a six-digit number, and DeskGlide on the other PC shows one too (a notification and the Keyboard & mouse card). If they are the same, type `y` there and press Enter.
+3. The admin window shows a six-digit number, and DeskGlide on the other PC shows one too (a notification and the Keyboard & mouse page). If they are the same, type `y` there and press Enter.
 4. It asks whether to allow **Ctrl+Alt+Del**: you press **Ctrl+Alt+End** on the keyboard PC and the controlled PC gets Ctrl+Alt+Del (as in Remote Desktop). Allowing it changes one Windows policy (below); type `y` for yes or just press Enter for no.
 
-The card then says **Admin control: on (service)**. To remove it, turn the switch off (Windows asks for permission again); Uninstall.cmd removes it too.
+The page then says **Admin control: on (service)**. To remove it, turn the switch off (Windows asks for permission again); Uninstall.cmd removes it too.
 
 ## Using it
 
-| Card | What it does |
+The window has a list of pages on the left. Each page starts with what is happening now, then its settings; a red dot in the list means something there needs attention (hover it to see what).
+
+| Page | What it does |
 |---|---|
-| **Layout** | Where the other PC's screen is. Drag it, or pick Left / Right / Above / Below. |
+| **Home** | Both screens: the one that has the mouse is lit. Drag the other PC's screen to where it sits, or pick Left / Right / Above / Below. **Switch monitor now**, and **Health**: one line per area, with a button when DeskGlide can fix it. |
+| **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, locking both PCs together, and admin control. |
 | **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
-| **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, locking both PCs together, and the panic key. |
-| **Sound** | Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, and a line that always says what you hear or why not. |
-| **Microphone** | Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
+| **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
+| **Copy files** | On or off, what was copied where, progress, the largest copy, and **Open received files** (`Downloads\DeskGlide`). |
 | **Pairing** | Show or type a code; Unpair. |
-| **Copy files** | On or off, what was copied where, progress, and **Open received files** (`Downloads\DeskGlide`). |
-| **Settings** | Start with Windows, Pause, taking switched monitors off the desktop, the other PC's address, a script to run on every switch, the hotkeys, and the largest file copy. |
+| **Settings** | Start with Windows, Pause, waking the other PC, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
+| **Help & logs** | This README, a copy of the diagnostics for a bug report, this PC's log and the other PC's. |
 
 Settings that both PCs share (sound mode, headphones, microphone mode, monitors to switch, layout, keyboard PC, keyboard and mouse sharing, locking together) sync automatically; the newest change wins.
 
 ### Keyboard and mouse
 
-Move the pointer off the screen edge toward the other PC (the Layout card says which edge) and the keyboard and mouse work there; move back across the opposite edge to return. The corners don't switch, so you can still reach a corner's buttons. **Ctrl+Alt+Pause** (the panic key, changeable in the card) brings them back to this PC at once and releases every key.
+Move the pointer off the screen edge toward the other PC (Home says which edge) and the keyboard and mouse work there; move back across the opposite edge to return. The corners don't switch, so you can still reach a corner's buttons. **Ctrl+Alt+Pause** (the panic key, changeable on the Keyboard & mouse page) brings them back to this PC at once and releases every key.
 
 - **Pointer speed:** DeskGlide reads the mouse's raw movement and scales it by the two monitors' DPI. If the other PC feels slower or faster than this one (Windows' "Enhance pointer precision" isn't applied there), move the slider.
 - **Games on this PC:** while a game runs in exclusive full screen or keeps the cursor inside its window, the pointer never leaves this PC, game mode or not, so it can't slip to the other PC mid-game. A borderless-windowed game that doesn't hold the cursor looks like any other window: the pointer can cross there, so use exclusive full screen.
 - **Game mode** is for playing a game on the *other* PC with this PC's mouse. Normally DeskGlide sends exact pointer positions; while a game there holds the pointer, game mode sends the mouse's raw movement instead, as if the mouse were plugged into that PC, so the camera turns instead of spinning. It switches back by itself when the game lets go. Come back with the panic key. It doesn't change latency: both ways use the same 1 ms packets. It needs the normal app on the other PC: with admin control on there, the service can't see that PC's games.
-- **Latency** is mostly the network's: DeskGlide itself adds well under a millisecond. Ethernet (or a home router) is steadier than a phone hotspot; the Keyboard & mouse card shows the round trip, jitter, loss and a Good/Fair/Poor badge.
+- **Latency** is mostly the network's: DeskGlide itself adds well under a millisecond. Ethernet (or a home router) is steadier than a phone hotspot; the Keyboard & mouse page shows the round trip, jitter, loss and a Good/Fair/Poor badge.
 - **Lock both PCs together:** Win+L on either PC locks the other one too.
 
 ### Sound and microphone
@@ -151,7 +153,7 @@ Move the pointer off the screen edge toward the other PC (the Layout card says w
 
 The **microphone** is the default microphone of the PC with the headphones. On the other PC, DeskGlide plays it into **CABLE Input**; choose **CABLE Output** as the microphone in Teams, Zoom, Discord and so on. VB-Cable's license doesn't allow DeskGlide to include or download it, so install it yourself from [vb-audio.com/Cable](https://vb-audio.com/Cable/) (it needs a restart).
 
-VB-Cable's installer may make **CABLE Input** that PC's default speaker. Then its sound goes nowhere and the microphone comes back as its sound; DeskGlide's Sound card says so on both PCs. Set the real speakers as the default again (Win+R, `mmsys.cpl`, Playback, Set Default). Sound and microphone use one UDP port (6990) both ways, with a keepalive, so they also work when one PC's firewall blocks connections in.
+VB-Cable's installer may make **CABLE Input** that PC's default speaker. Then its sound goes nowhere and the microphone comes back as its sound; DeskGlide's Sound & microphone page says so on both PCs. Set the real speakers as the default again (Win+R, `mmsys.cpl`, Playback, Set Default). Sound and microphone use one UDP port (6990) both ways, with a keepalive, so they also work when one PC's firewall blocks connections in.
 
 ### Copy and paste files
 
@@ -207,14 +209,14 @@ Admin control needs a Windows service running as SYSTEM, the most powerful accou
 - **Windows only,** both PCs, and **exactly two PCs** (not three or more).
 - **Win+L and Ctrl+Alt+Del** always act on the PC whose keyboard pressed them; Windows lets no program pass them on. To lock only the other PC, press Ctrl+Alt+End (with admin control) and choose Lock, or turn on **Lock both PCs together**.
 - **Unsigned:** DeskGlide is a showcase project without a code-signing certificate, so Windows SmartScreen or your antivirus may warn when you run Install.cmd. Install.cmd unblocks only DeskGlide's own files.
-- **Lock screen, UAC prompts, admin windows and Ctrl+Alt+Del:** without [admin control](#admin-control-optional), DeskGlide runs as your user, so it can't type into admin windows (Task Manager, installers) or on the other PC's secure desktop (lock screen, UAC prompts), and Ctrl+Alt+Del can't be sent; the card says when Windows refuses input. With admin control they work, Ctrl+Alt+Del as Ctrl+Alt+End. Setting it up needs one UAC prompt on the controlled PC, which you answer with that PC's own mouse.
+- **Lock screen, UAC prompts, admin windows and Ctrl+Alt+Del:** without [admin control](#admin-control-optional), DeskGlide runs as your user, so it can't type into admin windows (Task Manager, installers) or on the other PC's secure desktop (lock screen, UAC prompts), and Ctrl+Alt+Del can't be sent; the page says when Windows refuses input. With admin control they work, Ctrl+Alt+Del as Ctrl+Alt+End. Setting it up needs one UAC prompt on the controlled PC, which you answer with that PC's own mouse.
 - **Admin control** works on a second PC for admin windows, UAC prompts, the taskbar and signing in on the lock screen; Ctrl+Alt+End is not tested on real PCs yet. It can't detect games on the controlled PC (game mode needs the normal app there), and Lock both PCs together doesn't lock a PC whose service receives. While it's on, that PC can't be the keyboard PC: turn it off first. Auto-update doesn't touch the installed service (that needs Windows' permission): after an update, turn admin control off and on again to rebuild it.
 - **Games** on the other PC need game mode, and a borderless-windowed game on this PC doesn't stop the pointer crossing (see [Keyboard and mouse](#keyboard-and-mouse)).
 - **Microphone** needs VB-Cable, a driver that takes administrator rights to install (a company laptop may not allow it). On that PC, choose **CABLE Output** as the default microphone (Win+R, `mmsys.cpl`, Recording) or in each app; keep its real speakers (or the monitor) as the default speaker.
 - **Headphones moved to the other PC:** DeskGlide notices headphones and headsets plugged in (a jack, USB or Bluetooth) and moves **Headphones are plugged into** to that PC; the two PCs' default speaker and microphone stay yours to set. Only DeskGlide 6 notices.
 - **Keyboard layouts:** keys are sent as scan codes, so both PCs should use the same layout.
 - **Pen tablets** and other absolute pointing devices only click on the other PC; they don't move its pointer.
-- **Delay:** sound arrives a little late: about 50 ms on a cable, more on Wi-Fi or a phone hotspot, where DeskGlide's buffer grows by itself (up to 120 ms) whenever late packets would make the sound break up, and shrinks again when the network is calm. The Sound card says when it has grown. Fine for music and video, noticeable in games.
+- **Delay:** sound arrives a little late: about 50 ms on a cable, more on Wi-Fi or a phone hotspot, where DeskGlide's buffer grows by itself (up to 120 ms) whenever late packets would make the sound break up, and shrinks again when the network is calm. The Sound & microphone page says when it has grown. Fine for music and video, noticeable in games.
 - **Surround** sound is sent as stereo.
 - **Identical monitors:** two monitors of the same model are told apart by their order, which can differ between the PCs.
 - **Taking monitors off the desktop** is off by default: it couldn't be tested on a two-monitor setup yet, Windows rearranges windows each time, and it never applies to a PC's only screen. If a monitor stays off, press Win+P and choose Extend.
@@ -239,17 +241,17 @@ Double-click **Uninstall.cmd**. If admin control is installed, it first removes 
 
 ## Troubleshooting
 
-Click **Open log** at the bottom of the window to see what DeskGlide saw and did.
+Click **Open log** on the Help & logs page to see what DeskGlide saw and did.
 
 - **An empty terminal window titled "DeskGlide" (5.3.4 and older):** Windows 11 opened DeskGlide's hidden PowerShell in Windows Terminal, and closing that window closed DeskGlide. Since 5.3.5 DeskGlide starts through Windows' hidden console host and fixes its own shortcuts the first time it runs, so update and the window is gone.
 
 - **"Looking for ...":** the PCs can't reach each other. Allow PowerShell through Windows Firewall on Private networks on both, use the same network (not a guest Wi-Fi), or set the other PC's address.
 - **The monitor doesn't switch:** click **Test**. It says whether each monitor answers and which inputs DeskGlide knows. "Not learned yet": show that PC on the monitor once. Wrong input: set `inputOverride`.
 - **"Didn't accept the switch":** turn on DDC/CI in the monitor's menu. Some monitors only accept input changes with the input set to manual rather than auto.
-- **The pointer doesn't cross:** the Keyboard & mouse card says why (waiting for the other PC, another sharing app still running, the other PC needs an update). Check the Layout card's side, and that a game isn't holding the pointer. "Waiting for": allow PowerShell through Windows Firewall on Private networks (UDP 6993) on both PCs.
+- **The pointer doesn't cross:** the Keyboard & mouse page says why (waiting for the other PC, another sharing app still running, the other PC needs an update). Check the side on Home, and that a game isn't holding the pointer. "Waiting for": allow PowerShell through Windows Firewall on Private networks (UDP 6993) on both PCs.
 - **A key seems stuck:** press the panic key (Ctrl+Alt+Pause); it releases every key on this PC and, when connected, on the other one.
-- **No sound or microphone:** the line in the Sound or Microphone card says why.
-- **Files don't arrive:** the Copy files card shows the error. Files and copied text travel over TCP 6992. Since 5.3 it's enough for *one* of the two PCs to accept connections there: if the PC you copied on blocks them (a company laptop's firewall, say), it connects out to the other PC instead. If both block it, allow PowerShell through the firewall on one of them. Also check the size limit in Settings.
+- **No sound or microphone:** the Sound & microphone page says why.
+- **Files don't arrive:** the Copy files page shows the error. Files and copied text travel over TCP 6992. Since 5.3 it's enough for *one* of the two PCs to accept connections there: if the PC you copied on blocks them (a company laptop's firewall, say), it connects out to the other PC instead. If both block it, allow PowerShell through the firewall on one of them. Also check the largest copy on that page.
 - **Windows rearranges after a switch:** some monitors drop the DisplayPort link when they change input. Try another cable or port, or turn off the monitor's "DP auto-switch" or deep-sleep option.
 - **Debugging:** `powershell -ExecutionPolicy Bypass -File .\DeskGlide.ps1 -Console` runs with output to the console (quit the tray copy first); add `-ShowWindow` for the window. `-Test` runs the built-in self-check. `-NoInject` runs keyboard and mouse sharing without hooks or injection and logs what it would type.
 

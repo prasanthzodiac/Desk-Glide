@@ -35,14 +35,14 @@ public partial class AppCore {
     ExitRequested?.Invoke();
   }
 
-  public void StartUpdate() {   // the footer link
+  public void StartUpdate() {   // the link under the list of pages
     var n = S.Newer; if (n == null || S.Upd != null) return;
     if (!Install.SamePath(AppContext.BaseDirectory, Install.AppDir(O.DataDir))) { Open(n.Page); return; }   // not the installed copy: show the release page, --install does the rest
     string dir = Path.Combine(O.DataDir, "update", System.Text.RegularExpressions.Regex.Replace(n.Ver, @"[^\w.-]", ""));
     Directory.CreateDirectory(Path.GetDirectoryName(dir));
     S.UpdMsg = ""; S.Upd = new UpdateJob { Stage = "get", Dir = dir, Job = Job.Start(n.Url, dir + ".zip", n.Sha, dir) };
   }
-  public string UpdateText() {   // the footer
+  public string UpdateText() {   // the link under the list of pages
     if (S.UpdMsg != "") return S.UpdMsg;
     if (S.Upd != null && S.Upd.Stage == "get") return "Downloading DeskGlide " + S.Newer.Ver + "... " + (S.Upd.Job.Total > 0 ? ((int)Math.Round(100.0 * S.Upd.Job.Done / S.Upd.Job.Total)).ToString() : "") + "%";
     return S.Newer != null ? "Update available: DeskGlide " + S.Newer.Ver : "";

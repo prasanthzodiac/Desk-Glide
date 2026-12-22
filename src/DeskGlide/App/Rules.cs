@@ -7,7 +7,7 @@ namespace DeskGlide;
 
 // DeskGlide's decisions and texts, with no side effects (DeskGlide.ps1's pure functions), so the self-test can call them.
 // `me` is this PC's name. Names compare in any case, as PowerShell's -eq does.
-public static partial class Rules {   // Health.cs: the window's Health card
+public static partial class Rules {   // Health.cs: the window's Health list
   public const int Proto = 5;   // 'ver' in the state message; DeskGlide 3 sends none, so new features stay off with it; 5 = DeskGlide Link
   public static readonly Dictionary<string, string> Opp = new(StringComparer.OrdinalIgnoreCase) { ["left"] = "right", ["right"] = "left", ["up"] = "down", ["down"] = "up" };
   static bool Eq(string a, string b) { return Ps.Eq(a, b); }
@@ -266,7 +266,7 @@ public static partial class Rules {   // Health.cs: the window's Health card
 
   // ---------- sound and microphone ----------
   // VB-Cable as a PC's default speaker (its installer may set that): that PC's sound goes nowhere, and the microphone played
-  // into CABLE Input there comes back as its sound. Said before anything else in the Sound card, for this PC or the other.
+  // into CABLE Input there comes back as its sound. Said before anything else on the Sound page, for this PC or the other.
   public static string OutWarning(bool here, string name, bool there, string peer, string audio) {
     if (Eq(audio, "off")) return "";
     if (here) return "Windows plays this PC's sound into " + name + ", so nobody hears it. Set your real speakers as the default in Sound settings (Win+R, mmsys.cpl, Playback). CABLE Input is only for the microphone.";
@@ -314,7 +314,7 @@ public static partial class Rules {   // Health.cs: the window's Health card
     if (Eq(cfg.Mic, "off")) return "Off. Choose Follow mouse or Always to use your headset microphone on both PCs.";
     if (cfg.Paused) return "Off while DeskGlide is paused.";
     bool here = Eq(cfg.Hp, me), there = Has(cfg.Hp) && Eq(cfg.Hp, peer);
-    if (!here && !there) return "Off: choose which PC your headphones are plugged into (Sound card). The microphone comes from that PC.";
+    if (!here && !there) return "Off: choose which PC your headphones are plugged into (Sound page). The microphone comes from that PC.";
     if (there && cable < 0) return "Off: install VB-Audio Virtual Cable on this PC to use the microphone of " + peer + " here.";
     if (!online) return "Off: waiting for " + peer + " to connect.";
     if (peerVer < 4) return "Off: update DeskGlide on " + peer + " to share the microphone.";

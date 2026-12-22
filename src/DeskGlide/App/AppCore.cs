@@ -51,6 +51,11 @@ public partial class AppCore {
   // A UI action: runs it, says what went wrong, then refreshes the window (DeskGlide.ps1's On)
   public void Do(Action a) { try { a(); } catch (Exception e) { Say(e.Message, "error"); } Updated?.Invoke(); }
 
+  public void Demo(string active) {   // --shot --demo and the self-test: the window as if connected
+    S.PeerAddr = IPAddress.Loopback; S.PeerSeen = DateTime.UtcNow.AddMinutes(1); S.PeerVer = 6; S.PeerCx = new() { "log" }; S.Active = active;
+    S.Link = new Link { Up = true }; S.Ddc = true; C.UpdateAt = 1; C.Input = 15;
+    foreach (var m in S.Mons) { C.Inputs[m.Id] = 15; S.PeerInputs[m.Id] = 17; }
+  }
   public bool PeerOnline { get { return S.PeerAddr != null && (DateTime.UtcNow - S.PeerSeen).TotalSeconds < 10; } }
   public string PeerLabel { get { return C.Peer != "" ? C.Peer : "the other PC"; } }
   public bool Paired { get { return C.Peer != ""; } }
@@ -234,7 +239,7 @@ public class AppOptions {
   public string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskGlide");   // the installed app
   public string Name = Environment.MachineName;
   public string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\DeskGlide");   // where files from the other PC are saved
-  public string Theme, Shot;                                        // for the window: 'light' or 'dark'; a screenshot to this .png, then quit
+  public string Theme, Shot, Page, Demo;                            // for the window: 'light' or 'dark'; a screenshot to this .png, then quit; of which page; as if connected, the mouse on 'me' or 'peer'
   public int Wait;                                                  // a process to wait for first (the copy that just installed an update)
 
   public static AppOptions Parse(string[] args) {

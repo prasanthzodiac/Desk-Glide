@@ -69,7 +69,7 @@ public partial class AppCore {
     S.HkErr = bad.Count > 0 ? string.Join(" and ", bad) + (bad.Count > 1 ? " are" : " is") + " in use by another program. Choose another key." : "";
     if (bad.Count > 0) Say(S.HkErr);
   }
-  // From the Settings card. A bad key leaves the old one and says why in S.HkErr.
+  // From the Settings page. A bad key leaves the old one and says why in S.HkErr.
   public void SetHotkeyPeer(string text) { SetHotkeyText(text, () => C.HotkeyPeer, v => C.HotkeyPeer = v); }   // show the other PC
   public void SetHotkeyMe(string text) { SetHotkeyText(text, () => C.HotkeyMe, v => C.HotkeyMe = v); }         // show this PC
   public void SetPanicKey(string text) { SetHotkeyText(text, () => C.PanicKey, v => C.PanicKey = v); }         // release a stuck keyboard and mouse

@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace DeskGlide;
 
-// Wake-on-LAN (packet bytes, MAC parsing, when to wake, where to send; nothing is sent) and the window's Health card rows
+// Wake-on-LAN (packet bytes, MAC parsing, when to wake, where to send; nothing is sent) and the window's Health list rows
 public static partial class SelfTest {
   static void WakeChecks() {
     // MAC addresses
@@ -42,7 +42,7 @@ public static partial class SelfTest {
     Check(Ps.Str(Json(Rules.StateJson(cf, st, "PC-A"))["mac"]) == m, "state message carries this PC's MAC");
     Check(new Config().Wake && new Config().PeerMac == "", "wake on by default, no MAC yet");
 
-    // Health card rows
+    // Health rows
     HealthRow R(List<HealthRow> rows, string area) { return rows.First(r => r.Area == area); }
     var areas = new[] { "Connection", "Keyboard & mouse", "Monitor", "Sound", "Microphone", "Files", "Admin control", "Updates" };
     var c = new Config { Peer = "PC-B", Link = true, KmHost = "PC-A", Hp = "PC-A", Audio = "follow", Mic = "off", Monitor = true, Input = 15, UpdateAt = 1 };

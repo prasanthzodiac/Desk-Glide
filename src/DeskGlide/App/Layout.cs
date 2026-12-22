@@ -34,7 +34,7 @@ public partial class AppCore {
     S.ConfPath = f; S.ConfTime = tm; S.Links = Rules.ParseLinks(File.ReadAllText(f));
   }
 
-  // Where the other PC is, as shown in the Layout card: DeskGlide's stored layout, else Synergy's. Also Synergy's, to compare.
+  // Where the other PC is, as shown on Home: DeskGlide's stored layout, else Synergy's. Also Synergy's, to compare.
   public LayoutView CurrentLayout() {
     var links = S.Server || S.PeerLinks.Count == 0 ? S.Links : S.PeerLinks;
     var syn = Rules.LayoutOf(links, S.Screen);
@@ -48,7 +48,7 @@ public partial class AppCore {
     Say("Layout: " + C.Peer + " is " + dir + " of this PC.");
   }
 
-  public void SetLog(string p) {   // the Synergy log path from the Settings card
+  public void SetLog(string p) {   // the Synergy log path from the Settings page
     p = (p ?? "").Trim().Trim('"');
     if (Ps.Eq(p, C.SynergyLog)) return;
     C.SynergyLog = p; SaveConfig(); S.Server = false; DetectRole();

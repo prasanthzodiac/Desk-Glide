@@ -45,6 +45,7 @@ public static partial class SelfTest {
       Area("config", ConfigChecks);
       Area("logs, diagnostics, fetch once", DiagChecks);
       Area("wake and health", WakeChecks);
+      Area("window", WindowChecks);
       Console.WriteLine("self-check ok (" + n + " checks)");
       return 0;
     } catch (Failed f) {
