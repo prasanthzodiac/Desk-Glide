@@ -265,7 +265,7 @@
               <Border Style="{StaticResource Row1}"><CheckBox x:Name="LockToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Lock both PCs together"><StackPanel>
                 <TextBlock Text="Lock both PCs together"/>
                 <TextBlock Style="{StaticResource Sub}" Text="Win+L on one PC locks the other one too."/></StackPanel></CheckBox></Border>
-              <Border Style="{StaticResource Row}"><CheckBox x:Name="SvcToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Control admin windows, UAC prompts and the lock screen on this PC"><StackPanel>
+              <Border x:Name="SvcRow" Style="{StaticResource Row}"><CheckBox x:Name="SvcToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Control admin windows, UAC prompts and the lock screen on this PC"><StackPanel>
                 <TextBlock Text="Control admin windows, UAC prompts and the lock screen on this PC" TextWrapping="Wrap"/>
                 <TextBlock x:Name="SvcWhy" Style="{StaticResource Sub}"/></StackPanel></CheckBox></Border>
             </StackPanel></Border>
@@ -322,8 +322,8 @@
               </UniformGrid></Border>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Use it on the other PC"/><TextBlock Style="{StaticResource Sub}" Text="The microphone of the headphones PC, usable in apps on the other PC."/></StackPanel></DockPanel></Border>
             <Border x:Name="CableRow" Style="{StaticResource Row}"><StackPanel>
-              <TextBlock Style="{StaticResource Sub}" Text="VB-Audio Virtual Cable is a free virtual microphone. Its license doesn't allow DeskGlide to include or download it, so install it yourself once (it needs a restart):"/>
-              <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0"><Hyperlink x:Name="CableLink" Foreground="{DynamicResource Accent}">vb-audio.com/Cable</Hyperlink></TextBlock>
+              <TextBlock Style="{StaticResource Sub}" Text="VB-Audio Virtual Cable is a free virtual microphone. Its license doesn't allow DeskGlide to include or download it, so install it yourself once (it needs a restart)."/>
+              <TextBlock x:Name="CableLinkRow" Style="{StaticResource Sub}" Margin="0,4,0,0"><Hyperlink x:Name="CableLink" Foreground="{DynamicResource Accent}">vb-audio.com/Cable</Hyperlink></TextBlock>
             </StackPanel></Border>
           </StackPanel></Border>
         </StackPanel>
@@ -363,7 +363,7 @@
                 </StackPanel>
                 <StackPanel x:Name="EntryBox">
                   <TextBlock Style="{StaticResource Label}" Margin="0,18,0,5" Text="Or type the code the other PC shows"/>
-                  <DockPanel><Button x:Name="PairGo" DockPanel.Dock="Right" Content="Pair" Margin="8,0,0,0"/><TextBox x:Name="CodeIn" CharacterCasing="Upper" MaxLength="12" FontSize="15" AutomationProperties.Name="Code from the other PC"/></DockPanel>
+                  <DockPanel><Button x:Name="PairGo" DockPanel.Dock="Right" Content="Pair" Margin="8,0,0,0"/><TextBox x:Name="CodeIn" CharacterCasing="Upper" MaxLength="20" FontSize="15" AutomationProperties.Name="Code from the other PC"/></DockPanel>
                 </StackPanel>
                 <StackPanel x:Name="AddrRow" Margin="0,12,0,0">
                   <TextBlock Text="Other PC's address"/>
@@ -411,6 +411,8 @@
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><DockPanel><Button x:Name="Help" DockPanel.Dock="Right" Width="150" Content="Open help" VerticalAlignment="Center"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Help and README"/><TextBlock Style="{StaticResource Sub}" Text="How everything works, and what to try when it doesn't."/></StackPanel></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="Privacy" DockPanel.Dock="Right" Width="150" Content="Open policy" VerticalAlignment="Center"/>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Privacy"/><TextBlock Style="{StaticResource Sub}" Text="What goes to your other PC. DeskGlide collects nothing."/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="CopyDiag" DockPanel.Dock="Right" Width="150" Content="Copy" VerticalAlignment="Center"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Copy diagnostics"/><TextBlock Style="{StaticResource Sub}" Text="Puts this PC's state on the clipboard, to paste into a bug report."/></StackPanel></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><Button x:Name="OpenLog" DockPanel.Dock="Right" Width="150" Content="Open log"/><TextBlock Text="This PC's log" VerticalAlignment="Center"/></DockPanel></Border>
@@ -433,7 +435,7 @@
         <StackPanel x:Name="W1">
           <TextBlock Style="{StaticResource Big}" Text="Two PCs, one desk"/>
           <TextBlock Style="{StaticResource Body}" Text="Move the mouse off the edge of one PC's screen and it carries on at the other. The keyboard, the monitor and your headphones go with it."/>
-          <Grid Margin="-5,24,-5,0" Height="150">
+          <Grid Margin="-5,24,-5,0" Height="154">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Screen}" Background="{DynamicResource Inset}"><TextBlock Style="{StaticResource PcName}" FontSize="17" Margin="20,16" Text="Your other PC"/></Border>
             <Border Grid.Column="1" Style="{StaticResource Screen}" Background="{DynamicResource Mouse}" TextElement.Foreground="{DynamicResource OnMouse}"><Grid Margin="20,16">

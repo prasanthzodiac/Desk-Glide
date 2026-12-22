@@ -201,7 +201,8 @@ public static partial class SelfTest {
   // install: where the app goes and its shortcuts (DeskGlide.exe --install itself stops running copies and makes real
   // shortcuts, so it isn't run here); the icon
   static void InstallChecks() {
-    Check(Install.AppDir(new AppOptions().DataDir) == Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskGlide", "app"), "app folder");
+    string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), dd = new AppOptions().DataDir;   // run inside the Store package: the package's own folder
+    Check(Install.Packaged ? dd.StartsWith(Path.Combine(la, "Packages")) && dd.EndsWith(@"LocalCache\Local\DeskGlide") : Install.AppDir(dd) == Path.Combine(la, "DeskGlide", "app"), "app folder");
     Check(Install.AppLnks.Length == 2 && Install.AppLnks.All(l => l.EndsWith(@"\DeskGlide.lnk", StringComparison.OrdinalIgnoreCase)), "app shortcuts: Start menu and Desktop");
     string to = Path.Combine(Tmp, "app"), exe = Path.Combine(to, "DeskGlide.exe"), lnk = Path.Combine(to, "t.lnk");
     Directory.CreateDirectory(to); File.WriteAllText(exe, "x");
@@ -213,7 +214,7 @@ public static partial class SelfTest {
     var arp = Install.ArpValues(@"C:\Users\u\AppData\Local\DeskGlide\app\DeskGlide.exe", "6.0.0");
     Check((string)arp["UninstallString"] == "\"C:\\Users\\u\\AppData\\Local\\DeskGlide\\app\\DeskGlide.exe\" --uninstall" && ((string)arp["QuietUninstallString"]).EndsWith("--uninstall --silent")
       && (string)arp["DisplayVersion"] == "6.0.0" && (string)arp["InstallLocation"] == @"C:\Users\u\AppData\Local\DeskGlide\app" && (int)arp["NoModify"] == 1, "Settings > Apps entry: uninstall commands quoted, version, folder");
-    Check(!Install.Packaged, "a plain exe isn't taken for the Store's MSIX package (own updater and Startup shortcut stay)");
+    Check(!Install.Packaged || File.Exists(Path.Combine(Install.ExeDir, "AppxManifest.xml")), "a plain exe isn't taken for the Store's MSIX package (own updater and Startup shortcut stay)");
     Check(AppOptions.Parse(new[] { "--install", "--silent" }).Silent && AppOptions.Parse(new[] { "/install", "/silent" }).Silent, "--silent and /silent for the Microsoft Store");
     using (var br = Dg.Brand()) using (var bmp = new Bitmap(br)) Check(bmp.Width == 256 && bmp.GetPixel(0, 0).A == 0 && bmp.GetPixel(120, 120).R > 240, "logo in the exe: a D on nothing, the white pointer in the middle");
     using (var bmp = Dg.DrawIcon(16, 1)) Check(bmp.GetPixel(4, 7).R < 60 && bmp.GetPixel(11, 7).R > 100, "icon: this PC half highlighted");
@@ -271,6 +272,11 @@ public static partial class SelfTest {
       Send("commit", "c", SvcPair.Commit(p1.Pub)); Check(Until(() => core.S.AdminPend.Id == "id3") && core.S.AdminPend.Check == null, "admin pairing: no number until the key is shown");
       Send("reveal", "pub", p2.Pub); Thread.Sleep(200); Check(core.S.AdminPend.Check == null, "admin pairing: another key than the promised one refused");
       Send("reveal", "pub", p1.Pub); Check(Until(() => core.S.AdminPend.Check != null), "admin pairing: the promised one accepted");
+      // state messages: encrypted once the other PC says it reads them, signed only again when it was put back to an older version
+      void State(string cx, bool enc) { byte[] b = Dg.SealCtl(Pk, "{\"n\":\"PC-B\",\"t\":" + Ps.NowMs + ",\"cx\":[" + cx + "]}", enc); u.Send(b, b.Length, to); Thread.Sleep(20); }
+      State("\"enc\"", false); Check(Until(() => core.C.PeerEnc), "state messages: encrypted from when both PCs can"); int ok = core.S.OkCtl;
+      State("\"enc\"", true); Check(Until(() => core.S.OkCtl > ok) && core.C.PeerEnc, "state messages: an encrypted one is read");
+      State("\"log\"", false); Check(Until(() => !core.C.PeerEnc), "state messages: an older version there gets the signed form again");
     } finally { stop = true; th.Join(); core.udp.Close(); }
   }
 
@@ -304,12 +310,12 @@ public static partial class SelfTest {
     C.Save(path); Check(!File.ReadAllText(path).Contains("a2V5") && Load().Key == "a2V5", "plain key migrated");
     File.WriteAllText(path, "{\"peer\":\"PC-B\",\"key\":\"dpapi:AAAA\"}"); var u = Load(); Check(u.Key == "" && u.Peer == "", "unreadable key means unpaired, no crash");
     C = Load(); C.Key = ""; C.Save(path); Check(M(File.ReadAllText(path), "\"key\":\\s*\"\""), "no key stays empty");
-    foreach (string junk in new[] { "", "\0\0\0\0", "{\"peer\":\"PC-", "[1]" }) { File.WriteAllText(path, junk); C = Load(); Check(C.WasBad && C.Peer == "" && !File.Exists(path) && File.ReadAllText(path + ".bad") == junk, "a damaged settings file is set aside, no crash"); }
+    foreach (string junk in new[] { "", "\0\0\0\0", "{\"peer\":\"PC-", "[1]", "{\"vol\":1,\"vol\":2}" }) { File.WriteAllText(path, junk); C = Load(); Check(C.WasBad && C.Peer == "" && !File.Exists(path) && File.ReadAllText(path + ".bad") == junk, "a damaged settings file is set aside, no crash"); }
     Check(!Load().WasBad, "and the next start is a normal one");
     // the other PC's messages: replays refused, a clock set back recovers; names that would reach a command line
     long now = 1800000000000;
     Check(Rules.Fresh(now + 1, now, false, now) && !Rules.Fresh(now, now, false, now) && !Rules.Fresh(now - 1000, now, false, now), "a state message must be newer than the last");
-    Check(!Rules.Fresh(now - 3600000, now, true, now) && Rules.Fresh(now + 5, now + 86400000, true, now), "after silence: an hour-old recorded one refused, a corrected clock accepted");
+    Check(!Rules.Fresh(now - 3600000, now, true, now) && !Rules.Fresh(now - 5000, now - 1000, true, now) && Rules.Fresh(now + 5, now + 86400000, true, now), "after silence: an hour-old recorded one refused, a corrected clock accepted");
     Check(Rules.PcName("DESKTOP-A1B2C3D") && Rules.PcName("büro_1.lan") && !Rules.PcName("a & calc") && !Rules.PcName("a\"b") && !Rules.PcName("a\n") && !Rules.PcName(""), "PC names: plain ones only");
     var sc = new Config { FetchedSig = "sig", FetchedPaths = new() { "C:/private" } }; Check(!Rules.SafeSettings(sc).Contains("private"), "the settings sent with the log don't list copied files");
     // deleting the exe after an uninstall: only once it is no longer in use

@@ -111,7 +111,8 @@ public static class Files {
     byte[] ns = Dg.Random(16); s.Write(ns, 0, 16);
     byte[] k = Dg.SessionKey(Key, "files", Cat(nr, ns)); long rx = 0, tx = 0;
     s.ReadTimeout = 120000;   // a resuming receiver hashes what it has before it asks
-    string id = Encoding.UTF8.GetString(ReadFrame(s, k, 'R', rx++));   // a PC without the pairing key fails here, before anything is sent
+    string id; using (new Timer(_ => s.Dispose(), null, 150000, Timeout.Infinite))   // however slowly it trickles in: nobody without the key holds a place for long
+      id = Encoding.UTF8.GetString(ReadFrame(s, k, 'R', rx++));   // a PC without the pairing key fails here, before anything is sent
     if (id.StartsWith("clip:")) { Clip.Serve(s, k, id.Substring(5), ref tx); return; }   // text or a picture (DeskGlide Link)
     if (id == "log:") {   // DeskGlide 6 ('log' in cx): this PC's log, for "Get <this PC>'s log" on the other PC
       byte[] lg = null; try { lg = LogProvider?.Invoke(); } catch { }

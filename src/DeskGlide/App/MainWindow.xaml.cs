@@ -85,7 +85,9 @@ public partial class MainWindow : Window {
   void Picked(ToggleButton b, Action a) { b.Checked += (s, e) => On(a); }
   void Click(ButtonBase b, Action a) { b.Click += (s, e) => On(a); }
   void Click(Hyperlink h, Action a) { h.Click += (s, e) => On(a); }
-  void Commit(TextBox t, Action<string> a) { t.LostFocus += (s, e) => On(() => a(t.Text)); }   // typed values apply when the box loses focus
+  void Commit(TextBox t, Action<string> a) {   // typed values apply when the box loses focus; not touched: nothing to apply (it may have changed underneath)
+    string was = null; t.GotFocus += (s, e) => was = t.Text; t.LostFocus += (s, e) => { if (t.Text != was) On(() => a(t.Text)); };
+  }
   void OnEnter(TextBox t, Action<string> a) { t.KeyDown += (s, e) => { if (e.Key == Key.Return) On(() => a(t.Text)); }; }
 
   void Wire() {
@@ -134,6 +136,8 @@ public partial class MainWindow : Window {
     Click(PeerLog, () => Tell(core.GetPeerLog()));
     Click(UpdateLink, core.StartUpdate);
     Click(Help, core.OpenHelp);
+    Click(Privacy, core.OpenPrivacy);
+    if (Install.Packaged) { ShowIf(SvcRow, false); ShowIf(CableLinkRow, false); }   // the Store version: no service, no links to drivers
     Picked(LayLeft, () => core.SetLayout("left")); Picked(LayRight, () => core.SetLayout("right"));
     Picked(LayUp, () => core.SetLayout("up")); Picked(LayDown, () => core.SetLayout("down"));
     Picked(KmMe, () => core.SetKmHost(core.Name)); Picked(KmPeer, () => core.SetKmHost(core.C.Peer));
@@ -318,10 +322,14 @@ public partial class MainWindow : Window {
     bool busy = core.AdminBusy;
     SvcToggle.IsChecked = busy ? S.AdminWant : svcOn; SvcToggle.IsEnabled = svcOn || !Ps.Eq(C.KmHost, me);
     SvcWhy.Text = Rules.AdminStatus(me, C, S.Svc, core.AdminInstalled, busy, S.AdminWant, S.AdminKey != null);
-    ShowIf(WizAdmin, C.KmHost != "" && !Ps.Eq(C.KmHost, me) && !svcOn);
+    ShowIf(WizAdmin, !Install.Packaged && C.KmHost != "" && !Ps.Eq(C.KmHost, me) && !svcOn);
 
     // health
     var hs = Rules.Health(me, C, S, paired, online, DateTime.UtcNow, core.AdminInstalled, busy, core.AdminRepair);
+    if (Install.Packaged) {   // from the Store: no service here, no links to drivers, and the Store does the updates
+      hs.RemoveAll(h => h.Area == "Admin control" && h.Color == "off");
+      foreach (var h in hs) if (h.Fix == "cable") h.Fix = null; else if (h.Area == "Updates" && h.Color != "warn") { h.Color = "good"; h.Text = "Updated by the Microsoft Store"; }
+    }
     while (healthRows.Count < hs.Count) AddHealthRow();
     PlaceHealth(hs);
     for (int i = 0; i < healthRows.Count; i++) {
@@ -495,18 +503,19 @@ public partial class MainWindow : Window {
   }
 
   // --shot: the window's content rendered off screen, under a title bar drawn like Windows 11's
-  public void SaveShot(string path) {
+  public void SaveShot(string path, int scale = 1) {
     var root = (Panel)Content; root.Background = Background;
     if (Main.IsVisible) Height += Scroller.ScrollableHeight;   // the whole page
     UpdateLayout();
     int w = (int)root.ActualWidth, h = (int)root.ActualHeight;
-    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); rtb.Render(root);
+    var rtb = new RenderTargetBitmap(w * scale, h * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32); rtb.Render(root);
     var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
     using var ms = new MemoryStream(); enc.Save(ms);
     using var body = System.Drawing.Image.FromStream(ms);
     const int bar = 32;
-    using var bmp = new Bitmap(w, h + bar);
+    using var bmp = new Bitmap(w * scale, (h + bar) * scale);
     using (var g = Graphics.FromImage(bmp)) {
+      g.ScaleTransform(scale, scale);
       g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; g.SmoothingMode = SmoothingMode.AntiAlias;
       g.Clear(ColorTranslator.FromHtml((dark == true ? Dark : Light)["Bg"])); g.DrawImage(body, 0, bar, w, h);
       using (var br = Dg.Brand()) using (var ic = System.Drawing.Image.FromStream(br)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(ic, 10, 8, 16, 16); }

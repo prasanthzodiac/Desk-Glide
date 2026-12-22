@@ -134,10 +134,11 @@ public partial class AppCore {
     if ((now - S.RoleAt).TotalSeconds >= 60) {
       S.RoleAt = now;
       if (!S.Server && !C.Link) DetectRole();
+      if (PeerOnline) SaveConfig();   // PeerT: after a crash or a power cut, at most the last minute could be played back
       if (C.PeerAddress != "" && S.FixedIp == null) ResolvePeer();
     }
     if (S.N % 30 == 1) ReadLayout();   // every 3 s
-    if (S.N % 30 == 0) AdminRepair = AdminClient.RepairReason(SvcPipe.Last != null);   // every 3 s, not at the first tick: the pipe is asked first
+    if (S.N % 30 == 0 && !Install.Packaged) AdminRepair = AdminClient.RepairReason(SvcPipe.Last != null);   // every 3 s, not at the first tick: the pipe is asked first
     PollFetch(); PollClip(); PollPeerLog(); Files.Key = S.Key;
     if (Files.ListenError != "") Once("filesport", "The other PC can't fetch copied files from here: " + Files.ListenError + " (TCP port " + (O.Port + 1) + ")", "error");
     if (C.Link && O.Shot == null && (now - S.SynAt).TotalSeconds >= 10) { S.SynAt = now; S.Synergy = SynergyRunning(); }
@@ -213,8 +214,8 @@ public partial class AppCore {
   public void SetMonitorSwitches(string id, bool on) {   // a monitor's "Switch with the mouse" box
     C.MonOff.RemoveAll(x => Ps.Eq(x, id)); if (!on) C.MonOff.Add(id); C.MonOff.RemoveAll(string.IsNullOrEmpty); Changed();
   }
-  // From the Store (MSIX): its startup task is on until turned off in Windows' Settings, which the switch opens
-  public bool StartupOn { get { return Install.Packaged || File.Exists(Install.StartupLnk); } }
+  // From the Store (MSIX): its startup task is off until turned on in Windows' Settings, which the switch opens
+  public bool StartupOn { get { return Install.Packaged ? Install.StartupTaskOn : File.Exists(Install.StartupLnk); } }
   public void SetStartup(bool on) { if (Install.Packaged) Open("ms-settings:startupapps"); else if (StartupOn != on) Install.SetStartup(on, Environment.ProcessPath); }
 
   // ---------- opening things ----------
@@ -223,6 +224,7 @@ public partial class AppCore {
   public void OpenLog() { Open("notepad.exe", "\"" + LogPath + "\""); }
   public void OpenDrop() { Directory.CreateDirectory(O.DropDir); Open("explorer.exe", "\"" + O.DropDir + "\""); }
   public void CancelFetch() { Files.Cancel(); }
+  public void OpenPrivacy() { Open("https://github.com/" + UpdateRepo + "/blob/main/PRIVACY.md"); }
   public void OpenHelp() {
     string md = Path.Combine(Install.ExeDir, "README.md");
     if (!File.Exists(md)) { Open("https://github.com/" + UpdateRepo + "#readme"); return; }   // ponytail: README.md ships next to the exe; the web page otherwise
@@ -232,17 +234,18 @@ public partial class AppCore {
 
 // Command line options (DeskGlide.ps1's parameters). Any of -Name, --name or --na-me works: dashes and case are ignored.
 public class AppOptions {
-  public bool Console, ShowWindow, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
+  public bool Console, ShowWindow, Tray, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
   public bool Silent;                                               // --install / --uninstall without messages (the Microsoft Store runs it so)
   public bool Install, Uninstall, ServiceSetup, ServiceRemove, ServiceRepair;   // modes; the Service ones run elevated, started by the app
   public string SetupKey, SetupPeer, SetupPeerName;                 // --service-setup: the pairing key, the other PC's address and name
   public string PairCode;                                           // pair at startup without the window
   public int Port = 6991, PeerPort, AudioPort = 6990;               // control/discovery UDP port to listen on / to send to
-  public string ConfigDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskGlide");
-  public string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskGlide");   // the installed app
+  public string ConfigDir = DeskGlide.Install.DataFolder(Environment.SpecialFolder.ApplicationData);
+  public string DataDir = DeskGlide.Install.DataFolder(Environment.SpecialFolder.LocalApplicationData);   // the installed app
   public string Name = Environment.MachineName;
   public string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\DeskGlide");   // where files from the other PC are saved
   public string Theme, Shot, Page, Demo;                            // for the window: 'light' or 'dark'; a screenshot to this .png, then quit; of which page; as if connected, the mouse on 'me' or 'peer'
+  public int Scale = 1;                                             // --shot: 2 = twice the pixels, for the Store's pictures
   public int Wait;                                                  // a process to wait for first (the copy that just installed an update)
 
   public static AppOptions Parse(string[] args) {

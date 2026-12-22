@@ -269,6 +269,13 @@ public static partial class SelfTest {
       Check(Until(() => !e.Up, 4000), "hello replay: the link goes down");
       Send(first); Check(!Until(() => e.Up, 400), "a recorded hello of an earlier session doesn't bring it back");
       Send(Hello(Seq(50, 8))); Check(Until(() => e.Up), "the real one still reconnects");
+      // one recorded heartbeat, and one recorded hello, again and again: the link still goes down on time
+      byte[] sk = Dg.SessionKey(Pk, "link", Link.Order(mine, Seq(50, 8))), hb = new byte[31], again = Hello(Seq(50, 8)); hb[0] = (byte)'H'; hb[5] = 1;
+      byte[] beat = LinkProto.Seal(sk, 1, Seq(50, 8), hb, hb.Length, LinkProto.Version); Send(again); Send(beat); Thread.Sleep(50);
+      bool down = false; for (int i = 0; i < 40 && !down; i++) { Send(beat); Send(again); Thread.Sleep(100); down = !e.Up; }
+      Check(down, "recorded packets sent again don't keep the link up");
+      bool back = false; for (int i = 0; i < 5; i++) { Send(beat); Send(again); Thread.Sleep(60); back |= e.Up; }
+      Check(!back, "nor bring it back");
     } finally { e.Stop(); }
   }
 }

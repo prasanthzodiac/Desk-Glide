@@ -14,7 +14,7 @@ public partial class AppCore {
   public void SendState() {
     if (S.Key == null) return;
     S.T = Math.Max(S.T + 1, Ps.NowMs);   // strictly increasing, the peer drops replays
-    byte[] b = Encoding.UTF8.GetBytes(Dg.Seal(S.Key, Rules.StateJson(C, S, Name)));
+    byte[] b = Dg.SealCtl(S.Key, Rules.StateJson(C, S, Name), C.PeerEnc);
     // broadcast finds the peer (and re-finds it when its address changes); unicast reaches it where broadcast doesn't
     var to = new List<IPAddress>();
     if (!O.NoBroadcast) to.AddRange(Dg.Broadcasts());
@@ -37,7 +37,7 @@ public partial class AppCore {
   internal void ReceiveControl() {
     while (udp.Available > 0) {
       var ep = new IPEndPoint(IPAddress.Any, 0);
-      string json = Dg.Open(S.Key, Encoding.UTF8.GetString(udp.Receive(ref ep)));
+      string json = Dg.OpenCtl(S.Key, udp.Receive(ref ep));
       if (json == null) { S.BadCtl++; continue; }   // not paired with us, or tampered: drop
       if (JsonNode.Parse(json) is not JsonObject m) continue;
       string n = Ps.Str(m["n"]);
@@ -63,6 +63,7 @@ public partial class AppCore {
       S.PeerInput = C.PeerIn; S.PeerInputs = C.PeerInputs;
       if (m["as"] != null && Ps.Bool(m["as"]) != C.PeerAdmin) { C.PeerAdmin = Ps.Bool(m["as"]); SaveConfig(); }   // kept: the sign-in screen sends nothing
       S.PeerVer = Ps.Int(m["ver"]); S.PeerScreen = Ps.Bool(m["sn"]) ? Ps.Str(m["sn"]) : n; S.PeerCx = Ps.StrList(m["cx"]);
+      if (S.PeerCx.Contains("enc") != C.PeerEnc) { C.PeerEnc = !C.PeerEnc; SaveConfig(); }   // it was updated (or put back): the form it reads
       S.PeerOffer = FileOffer.From(m["fo"]); S.PeerCable = Ps.Bool(m["vc"]); S.PeerClip = ClipOffer.From(m["co"]); S.PeerDrag = Ps.Str(m["dr"]); S.PeerOutCable = Ps.Bool(m["oc"]);
       // remember the address for the next start; only replace it once it went quiet, so a peer on two adapters doesn't flip-flop
       if (S.FixedIp != null && S.FixedIp.Equals(ep.Address)) S.FixedSeen = DateTime.UtcNow;
@@ -132,24 +133,25 @@ public partial class AppCore {
   }
 
   // ---------- pairing ----------
+  const string BadCode = "That code doesn't look right. It has 12 letters and digits, like K7MX-Q2PD-9RTB (8 if the other PC runs an older DeskGlide).";
   public void SetKey(string code) {
-    if (Dg.NormCode(code).Length != 8) throw new ArgumentException("That code doesn't look right. It has 8 letters and digits, like ABCD-EFGH.");
+    if (!Dg.CodeOk(code)) throw new ArgumentException(BadCode);
     S.Key = Dg.DeriveKey(code); C.Key = Convert.ToBase64String(S.Key);
-    C.Peer = ""; S.PeerAddr = null; C.PeerT = 0; S.PairStart = DateTime.UtcNow; S.PairErr = "";
+    C.Peer = ""; S.PeerAddr = null; C.PeerT = 0; C.PeerEnc = false; S.PairStart = DateTime.UtcNow; S.PairErr = "";
     SaveConfig(); Say("Pairing: waiting for the other PC..."); SendState();
   }
   public void ShowCode() {   // "Show a code": this PC makes the code, the other PC types it
     S.Code = Dg.NewCode(); S.MyAddrs = string.Join("   ", Rules.MyAddresses()); SetKey(S.Code);
   }
   public void PairEntered(string code) {   // the code typed here
-    if (Dg.NormCode(code).Length != 8) { S.PairErr = "That code doesn't look right. It has 8 letters and digits, like K7MX-Q2PD."; return; }
+    if (!Dg.CodeOk(code)) { S.PairErr = BadCode; return; }
     S.Code = ""; SetKey(code);
   }
   public void Unpair() {
     S.Key = null; C.Key = ""; C.Peer = ""; C.PeerAddress = ""; S.PeerAddr = null; S.FixedIp = null;
     S.Code = ""; S.PairErr = ""; S.UnpairAt = null; S.PeerInput = 0; S.PeerLinks = new();
     C.AdminKey = ""; C.PeerAdmin = false; S.AdminKey = null; C.PeerIn = 0; C.PeerInputs = Ps.Map(); S.PeerInputs = Ps.Map();
-    C.PeerMac = ""; C.PeerT = 0; S.AddrErr = "";
+    C.PeerMac = ""; C.PeerT = 0; C.PeerEnc = false; S.AddrErr = "";
     SaveConfig(); Say("Unpaired.");
   }
   public bool UnpairArmed { get { return S.UnpairAt != null && (DateTime.UtcNow - S.UnpairAt.Value).TotalSeconds < 5; } }   // the button reads "Click again to unpair"

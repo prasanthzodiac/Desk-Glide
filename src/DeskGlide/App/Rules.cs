@@ -200,8 +200,9 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // ---------- diagnostics ----------
   // The settings, without the pairing keys: for Copy diagnostics and the log sent to the other PC
   // Replay guard for the other PC's state messages: its timestamp must grow, across restarts of DeskGlide too (Config.PeerT). After 30 s of
-  // silence one near this PC's time is fine as well, so a PC whose clock was set back recovers; an old recorded message never is.
-  public static bool Fresh(long t, long last, bool quiet, long now) { return t > last || (quiet && Math.Abs(now - t) < 600000); }
+  // silence, and only if the last one was from the future (that PC's clock was ahead and has been set right), one near this PC's
+  // time is fine as well. A recorded message is always older than the last one.
+  public static bool Fresh(long t, long last, bool quiet, long now) { return t > last || (quiet && last > now + 60000 && Math.Abs(now - t) < 600000); }
   public static bool PcName(string n) { return System.Text.RegularExpressions.Regex.IsMatch(n ?? "", @"^[\w.-]{1,63}\z"); }
   public static string SafeSettings(Config c) { var o = c.Json(); foreach (string s in new[] { "key", "adminKey", "fetchedPaths", "fetchedSig" }) o.Remove(s); return o.ToJsonString(); }
   // The last max bytes of a text file, from its first whole line; null if it can't be read (missing, or no permission)
@@ -230,7 +231,7 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // With 'drag' in cx, dr: a file drag caught at the edge here, the id of the offer in fo (App/Drag.cs).
   // 'share' (sh, shx: Share a window) was in early 6.0 test builds only and is gone; a peer still sending them is ignored.
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus", "drag" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),

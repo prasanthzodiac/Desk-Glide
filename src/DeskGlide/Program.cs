@@ -15,8 +15,8 @@ static class Program {
     AppOptions o;
     try { o = AppOptions.Parse(args); } catch (Exception e) { Show(new List<string> { e.Message }, true); return 2; }
     if (o.Wait > 0) try { using var p = Process.GetProcessById(o.Wait); p.WaitForExit(30000); } catch { }   // the copy that installed this update quits first
-    if (o.ServiceSetup || o.ServiceRemove || o.ServiceRepair) return AdminClient.Run(o);
-    if (o.Install || o.Uninstall) {
+    if (!Install.Packaged && (o.ServiceSetup || o.ServiceRemove || o.ServiceRepair)) return AdminClient.Run(o);
+    if (!Install.Packaged && (o.Install || o.Uninstall)) {
       // exit codes for the Microsoft Store: 0 installed (or removed), 1 failed
       try { var said = Install.Run(o); if (!o.Silent) Show(said, false); return 0; } catch (Exception e) { if (!o.Silent) Show(new List<string> { "DeskGlide: " + e.Message }, true); return 1; }
     }
@@ -44,7 +44,7 @@ static class Program {
       var timer = new System.Windows.Forms.Timer { Interval = AppCore.TickMs };
       timer.Tick += (s, e) => core.Tick();
       timer.Start();
-      if (o.ShowWindow || (!o.Console && core.S.Key == null)) ShowWin();   // first run: the setup guide
+      if (o.ShowWindow || (!o.Console && (core.S.Key == null || (Install.Packaged && !o.Tray)))) ShowWin();   // first run: the setup guide. From the Store: opened from the Start menu (its startup task says --tray)
       System.Windows.Forms.Application.Run();   // message loop: the timer, hotkeys and clipboard changes (MsgWin)
       return 0;
     } catch (Exception e) {
@@ -81,7 +81,7 @@ static class Program {
       win.ShowWindow();
       if (o.Page != null) win.ShowPage(o.Page);
       var t = new System.Windows.Forms.Timer { Interval = 1500 };   // layout, fonts and images settle first
-      t.Tick += (s, e) => { t.Stop(); try { win.SaveShot(png); } finally { System.Windows.Forms.Application.Exit(); } };
+      t.Tick += (s, e) => { t.Stop(); try { win.SaveShot(png, Math.Clamp(o.Scale, 1, 4)); } finally { System.Windows.Forms.Application.Exit(); } };
       t.Start();
       System.Windows.Forms.Application.Run();
       return File.Exists(png) ? 0 : 1;

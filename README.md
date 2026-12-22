@@ -97,7 +97,7 @@ Install.cmd unblocks DeskGlide's files, copies them to `%LOCALAPPDATA%\DeskGlide
 ![Setup guide, first page](docs/wizard.png)
 
 1. **Welcome.**
-2. **Pair:** on one PC click **Show a code on this PC**, type the code (like `K7MX-Q2PD`) on the other and click **Pair**. You do this once.
+2. **Pair:** on one PC click **Show a code on this PC**, type the code (like `K7MX-Q2PD-9RTB`) on the other and click **Pair**. You do this once.
 3. **Keyboard and mouse:** pick the PC they are plugged into. Both PCs share this choice.
 4. **Monitor:** move the mouse to each PC once and wait a few seconds; press the monitor's input button if the screen doesn't follow. A tick appears as DeskGlide learns each PC's input.
 5. **Headphones:** pick the PC your headphones are plugged into. Both PCs share this choice.
@@ -185,8 +185,9 @@ DeskGlide finds the other PC with a network broadcast. Where broadcast doesn't r
 
 ## Security
 
+- **The pairing code** has 12 letters and digits (60 bits), too many to try them all against recorded traffic. DeskGlide up to the first 6.0 builds made codes of 8: that pairing keeps working, but pair again (**Unpair**, then a new code) to get the stronger key.
 - **Keyboard and mouse** travel encrypted with AES-256-CBC and HMAC-SHA256 under a key for each session (the pairing key with fresh random values from both PCs); anything changed, replayed or from another key is dropped. A new session starts after every loss.
-- **Control messages** carry an HMAC-SHA256 signature made with the pairing key, and a time stamp that must grow, so other devices can't control DeskGlide or replay old messages. They are not encrypted (they hold PC names, settings and the names of copied files).
+- **Control messages** carry an HMAC-SHA256 signature made with the pairing key, and a time stamp that must grow, so other devices can't control DeskGlide or replay old messages. They hold PC names, settings and the names of copied files, so they are encrypted too once both PCs run this version; an older one gets them signed only.
 - **Sound, microphone and files** are encrypted with AES-256-CBC and authenticated with HMAC-SHA256 (encrypt-then-MAC). Each sound stream and each file transfer uses its own key, made from the pairing key and fresh random values; every packet has a random IV. Anything changed on the way is dropped.
 - **The pairing key** is stored in `config.json` encrypted with Windows DPAPI for your user account. Copying the config to another PC or user doesn't copy the pairing.
 - **Downloads:** the only thing DeskGlide downloads is its own update, from its GitHub releases, checked against the release's SHA256 before use.
@@ -195,11 +196,11 @@ DeskGlide finds the other PC with a network broadcast. Where broadcast doesn't r
 
 Admin control needs a Windows service running as SYSTEM, the most powerful account on the PC: it can type into UAC prompts and the sign-in screen. It's built so that a program running as you, without admin rights, **can't use it to gain admin rights or control**:
 
-- **Its programs live where only administrators can change them:** `C:\Program Files\DeskGlide` (users can read, not write). The setup, which runs elevated after the UAC prompt, copies DeskGlide's service sources there and compiles them there with the C# compiler that comes with Windows. The service refuses to start, and to start its helper, if the program or its folder could be changed by anyone but SYSTEM, Administrators or TrustedInstaller. Nothing runs from `%LOCALAPPDATA%` or another folder you can write to. Like any installer, the setup trusts DeskGlide's files as they are when you click Yes.
+- **Its programs live where only administrators can change them:** `C:\Program Files\DeskGlide` (users can read, not write). The setup, which runs elevated after the UAC prompt, copies DeskGlide.exe there: the service is the same program. The service refuses to start, and to start its helper, if the program or its folder could be changed by anyone but SYSTEM, Administrators or TrustedInstaller. Nothing runs from `%LOCALAPPDATA%` or another folder you can write to. Like any installer, the setup trusts DeskGlide's files as they are when you click Yes.
 - **It runs as LocalSystem and owns the receiving side of DeskGlide Link** on that PC: the UDP port (6993, bound exclusively), the session encryption and the reliable stream. The DeskGlide app there stops receiving and shows **Admin control: on (service)**. Sending (sharing the keyboard PC's own keyboard and mouse) stays in the normal app, with no service involved.
 - **It has its own key.** The normal pairing key is readable by programs running as you, so it isn't enough: the service's key comes from a new exchange (ECDH P-256) between the elevated setup and the other PC, and you confirm it by comparing a six-digit number on both screens. A program in the middle would make the numbers differ. The key is stored in `C:\ProgramData\DeskGlide\service`, which only SYSTEM and Administrators can open (if another program made that folder first, it's removed and made again), encrypted with DPAPI as SYSTEM, and never goes back to the normal app. The keyboard PC keeps its copy DPAPI-protected in its own settings.
 - **Only an elevated administrator can change it.** Its control pipe lets SYSTEM and Administrators in fully, the signed-in user read and write, and nobody over the network. Anyone it lets in may ask for its **status** and **panic** (release every key and end control). Pairing, unpairing, turning it on or off and settings are accepted only from a caller whose token is elevated and in the Administrators group (checked on the caller's own token); anything else is refused and logged. The app talks to the pipe only after checking that it's the service's program from Program Files running in session 0, not another program using its name.
-- **Input reaches the screen through a helper.** The service starts `DeskGlideHelper.exe` (from the same protected folder) in the session at the console, on the desktop that has the input: the normal desktop, a UAC prompt or the lock screen. They talk over two anonymous pipes the helper inherits, and it inherits nothing else, so no other program can connect to it. The helper only injects keys and mouse input the service sends, with only the flags DeskGlide uses, and never opens a network connection. It checks every 100 ms which desktop has the input and moves to a new one on a fresh thread; the service starts exactly one helper and starts it again after a session change or a crash.
+- **Input reaches the screen through a helper.** The service starts DeskGlide.exe again as its helper (from the same protected folder) in the session at the console, on the desktop that has the input: the normal desktop, a UAC prompt or the lock screen. They talk over two anonymous pipes the helper inherits, and it inherits nothing else, so no other program can connect to it. The helper only injects keys and mouse input the service sends, with only the flags DeskGlide uses, and never opens a network connection. It checks every 100 ms which desktop has the input and moves to a new one on a fresh thread; the service starts exactly one helper and starts it again after a session change or a crash.
 - **Ctrl+Alt+Del** is pressed by the service with SendSAS, only if you allowed it in the setup. That sets the Windows policy *Disable or enable software Secure Attention Sequence* (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, `SoftwareSASGeneration` = 1) so that services may press it; other services could too, but they already run as SYSTEM. DeskGlide remembers the value from before and puts it back when admin control is turned off.
 - **Network input counts only from the paired PC's authenticated session.** Packets from other sessions are dropped before any decryption, connection attempts (hellos) are limited to 20 a second, and everything else is checked with the service's key before anything happens.
 - **Removing it** (turning the switch off, or Uninstall.cmd), elevated: the service is stopped and deleted, `C:\Program Files\DeskGlide` and `C:\ProgramData\DeskGlide\service` are removed, and the Ctrl+Alt+Del policy is restored.
@@ -210,7 +211,7 @@ Admin control needs a Windows service running as SYSTEM, the most powerful accou
 - **Win+L and Ctrl+Alt+Del** always act on the PC whose keyboard pressed them; Windows lets no program pass them on. To lock only the other PC, press Ctrl+Alt+End (with admin control) and choose Lock, or turn on **Lock both PCs together**.
 - **Unsigned:** DeskGlide is a showcase project without a code-signing certificate, so Windows SmartScreen or your antivirus may warn when you run Install.cmd. Install.cmd unblocks only DeskGlide's own files.
 - **Lock screen, UAC prompts, admin windows and Ctrl+Alt+Del:** without [admin control](#admin-control-optional), DeskGlide runs as your user, so it can't type into admin windows (Task Manager, installers) or on the other PC's secure desktop (lock screen, UAC prompts), and Ctrl+Alt+Del can't be sent; the page says when Windows refuses input. With admin control they work, Ctrl+Alt+Del as Ctrl+Alt+End. Setting it up needs one UAC prompt on the controlled PC, which you answer with that PC's own mouse.
-- **Admin control** works on a second PC for admin windows, UAC prompts, the taskbar and signing in on the lock screen; Ctrl+Alt+End is not tested on real PCs yet. It can't detect games on the controlled PC (game mode needs the normal app there), and Lock both PCs together doesn't lock a PC whose service receives. While it's on, that PC can't be the keyboard PC: turn it off first. Auto-update doesn't touch the installed service (that needs Windows' permission): after an update, turn admin control off and on again to rebuild it.
+- **Admin control** works on a second PC for admin windows, UAC prompts, the taskbar and signing in on the lock screen; Ctrl+Alt+End is not tested on real PCs yet. It can't detect games on the controlled PC (game mode needs the normal app there), and Lock both PCs together doesn't lock a PC whose service receives. While it's on, that PC can't be the keyboard PC: turn it off first. Auto-update doesn't touch the installed service (that needs Windows' permission): after an update, Home shows when it needs a repair and has a button for it.
 - **Games** on the other PC need game mode, and a borderless-windowed game on this PC doesn't stop the pointer crossing (see [Keyboard and mouse](#keyboard-and-mouse)).
 - **Microphone** needs VB-Cable, a driver that takes administrator rights to install (a company laptop may not allow it). On that PC, choose **CABLE Output** as the default microphone (Win+R, `mmsys.cpl`, Recording) or in each app; keep its real speakers (or the monitor) as the default speaker.
 - **Headphones moved to the other PC:** DeskGlide notices headphones and headsets plugged in (a jack, USB or Bluetooth) and moves **Headphones are plugged into** to that PC; the two PCs' default speaker and microphone stay yours to set. Only DeskGlide 6 notices.
@@ -230,6 +231,10 @@ Admin control needs a Windows service running as SYSTEM, the most powerful accou
 | `inputOverride` | `0` | This PC's monitor input, if automatic detection gets it wrong: `15` = DisplayPort 1, `16` = DisplayPort 2, `17` = HDMI 1, `18` = HDMI 2 |
 
 Network ports: UDP `6991` (finding each other, control), UDP `6990` (sound and microphone), TCP `6992` (files, text and pictures), UDP `6993` (keyboard and mouse; with admin control, the service holds it on the controlled PC).
+
+## Microsoft Store version
+
+The Store version is the same app with these differences: no [admin control](#admin-control-optional) (the Store doesn't take apps that install services), updates through the Store, its own settings (pair once more when you change over; use one of the two versions, not both), and **Start with Windows** is a switch in Windows' own Settings. Uninstalling it removes its settings.
 
 ## Updating
 
@@ -272,6 +277,10 @@ Click **Open log** on the Help & logs page to see what DeskGlide saw and did.
 
 - [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) by VB-Audio Software (donationware, not included) makes the shared microphone possible.
 
+## Privacy
+
+DeskGlide collects nothing: [privacy policy](PRIVACY.md).
+
 ## License
 
-MIT
+MIT. The licenses of what DeskGlide contains (.NET, Concentus): [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)

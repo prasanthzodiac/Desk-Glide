@@ -13,9 +13,22 @@ public static class Install {
 
   // Installed from the Microsoft Store as an MSIX package (build/msix): the Store updates it, and its startup task replaces
   // the Startup shortcut. APPMODEL_ERROR_NO_PACKAGE (15700) = a plain exe.
-  public static readonly bool Packaged = GetCurrentPackageFullName(ref pkgLen, null) != 15700;
-  static uint pkgLen;
-  [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref uint length, System.Text.StringBuilder name);
+  // The Store version has no admin control (the Store doesn't take services) and its own settings.
+  static readonly string Family = PackageFamily();
+  public static readonly bool Packaged = Family != null;
+  static string PackageFamily() { uint n = 256; var s = new System.Text.StringBuilder(256); return GetCurrentPackageFamilyName(ref n, s) == 0 ? s.ToString() : null; }
+  [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref uint length, System.Text.StringBuilder name);
+
+  // DeskGlide's folder in %APPDATA% or %LOCALAPPDATA%. Windows quietly keeps a package's files elsewhere, in the package's own
+  // folder, which goes when it is uninstalled: named here in full, so Notepad finds the log there too.
+  public static string DataFolder(Environment.SpecialFolder f) {
+    return Path.Combine(Packaged ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", Family, "LocalCache", f == Environment.SpecialFolder.ApplicationData ? "Roaming" : "Local")
+      : Environment.GetFolderPath(f), "DeskGlide");
+  }
+  // The package's startup task, as Windows' Settings has it: 2 on, 4 on by policy
+  public static bool StartupTaskOn { get {
+    try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\" + Family + @"\DeskGlideStartup"); return k?.GetValue("State") is 2 or 4; } catch { return false; }
+  } }
 
   public static bool SamePath(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
   public static void Unblock(string path) { try { File.Delete(path + ":Zone.Identifier"); } catch { } }   // downloaded from the internet: without this Windows asks before every start
@@ -79,6 +92,7 @@ public static class Install {
       File.Copy(self, exe, true);
       foreach (string f in Extras) { string s = Path.Combine(Path.GetDirectoryName(self), f); if (File.Exists(s)) File.Copy(s, Path.Combine(appDir, f), true); }
     }
+    using (var r = typeof(Install).Assembly.GetManifestResourceStream("notices.txt")) using (var w = File.Create(Path.Combine(appDir, "THIRD-PARTY-NOTICES.txt"))) r.CopyTo(w);   // the licenses inside ask for it; the exe may have come alone
     Unblock(exe); foreach (string f in Extras) Unblock(Path.Combine(appDir, f));
     SetStartup(true, exe); foreach (string l in AppLnks) NewLnk(l, exe, "--show-window"); Register(exe);
     // --silent (the Microsoft Store's install): no window, DeskGlide starts in the tray

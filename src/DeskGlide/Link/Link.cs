@@ -394,7 +394,7 @@ public class Link {
   static uint U(byte[] b, int o) { return BitConverter.ToUInt32(b, o); }
   static int I(byte[] b, int o) { return BitConverter.ToInt32(b, o); }
   static bool Same(byte[] a, byte[] b) { if (a == null || b == null || a.Length != b.Length) return false; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
-  static byte[] Order(byte[] a, byte[] b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return a[i] < b[i] ? Files.Cat(a, b) : Files.Cat(b, a); return Files.Cat(a, b); }
+  internal static byte[] Order(byte[] a, byte[] b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return a[i] < b[i] ? Files.Cat(a, b) : Files.Cat(b, a); return Files.Cat(a, b); }
 
   // ---------- receiving ----------
   void NetLoop() {
@@ -440,7 +440,7 @@ public class Link {
         if (conn.Up || Active || Controlled) { endPending = true; wake.Set(); }
         peerNonce = nonce; lastHelloT = t; sessKey = Dg.SessionKey(Key, "link", Order(myNonce, nonce)); rel = new Reliable(); rxMSeq = 0; rxHb = 0;
         conn = new Conn(); conn.LastRx = Ms; Up = false; est = new RttEst(); loss = new LossMeter();
-      }
+      } else if (t > lastHelloT) lastHelloT = t; else return;   // this session's own hello again: a second path's copy, or played back
       if (name != "") peerName = name;
       VersionMsg = "";
       reply = !Same(known, myNonce);
@@ -452,7 +452,9 @@ public class Link {
   }
   void Session(byte[] b) {
     if (b.Length < 5) return;
-    bool came; lock (gate) { came = conn.Rx(Ms); Up = true; rel.Acked(U(b, 1)); }
+    // only a heartbeat newer than the last one shows the other PC is there (it sends 4 to 10 a second): a recorded packet sent again doesn't
+    bool fresh = b[0] == 'H' && b.Length >= 31 && (rxHb == 0 || (int)(U(b, 5) - rxHb) > 0);
+    bool came; lock (gate) { came = fresh && conn.Rx(Ms); if (fresh) Up = true; rel.Acked(U(b, 1)); }
     if (came) { Note("connected to " + peerName); wake.Set(); }
     switch ((char)b[0]) {
       case 'H': Beat(b); break;

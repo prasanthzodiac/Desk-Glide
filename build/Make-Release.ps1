@@ -1,5 +1,5 @@
 # Builds, in release\: DeskGlide-<version>.zip (DeskGlide.exe, self-contained .NET 11 in one file, Install.cmd,
-# Uninstall.cmd, README.md, LICENSE, and DeskGlide.ps1, which lets DeskGlide 5's auto-update hand over to DeskGlide.exe),
+# Uninstall.cmd, README.md, the licenses, and DeskGlide.ps1, which lets DeskGlide 5's auto-update hand over to DeskGlide.exe),
 # and for the Microsoft Store DeskGlide-<version>.exe (the same exe under a versioned name, for an EXE listing) and
 # DeskGlide-<version>.msix; then SHA256SUMS.txt. Upload them to a GitHub release tagged v<version>. docs/store.md.
 param([string]$OutDir = (Join-Path (Split-Path $PSScriptRoot) 'release'))
@@ -25,7 +25,7 @@ if ($env:DESKGLIDE_SIGN_SHA1) {
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $name = "DeskGlide-$ver"; $zip = Join-Path $OutDir "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-$files = "$pub\DeskGlide.exe", "$PSScriptRoot\Install.cmd", "$PSScriptRoot\Uninstall.cmd", "$PSScriptRoot\DeskGlide.ps1", "$root\README.md", "$root\LICENSE"
+$files = "$pub\DeskGlide.exe", "$PSScriptRoot\Install.cmd", "$PSScriptRoot\Uninstall.cmd", "$PSScriptRoot\DeskGlide.ps1", "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.txt"
 $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
 try { foreach ($f in $files) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $f, "$name/$(Split-Path $f -Leaf)") } } finally { $z.Dispose() }
 $out = @($zip)
@@ -39,8 +39,10 @@ $exe = Join-Path $OutDir "$name.exe"; Copy-Item "$pub\DeskGlide.exe" $exe -Force
 $makeappx = Sdk 'makeappx.exe'
 if (-not $makeappx) { "makeappx.exe not found (Windows SDK): no MSIX" } else {
   $stage = Join-Path $OutDir "msix-$ver"; if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-  New-Item -ItemType Directory $stage | Out-Null
-  Copy-Item "$pub\DeskGlide.exe", "$root\README.md", "$root\LICENSE" $stage
+  # as separate files, not one exe that unpacks itself: starts faster, and the Store can check every file
+  & "$env:ProgramFiles\dotnet\dotnet.exe" publish $proj -c Release -o $stage -nologo -v q -p:PublishSingleFile=false -p:IncludeAllContentForSelfExtract=false -p:EnableCompressionInSingleFile=false -p:DebugType=none
+  if ($LASTEXITCODE) { throw 'dotnet publish (MSIX) failed' }
+  Copy-Item "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.txt" $stage
   Copy-Item "$PSScriptRoot\msix\Assets" $stage -Recurse   # the logos, from build\logo\deskglide.svg
   $v = [version]$ver; $v4 = "$($v.Major).$($v.Minor).$([math]::Max($v.Build, 0)).0"   # the Store wants the 4th part 0
   $m = (Get-Content -Raw "$PSScriptRoot\msix\AppxManifest.xml").Replace('$VERSION$', $v4)

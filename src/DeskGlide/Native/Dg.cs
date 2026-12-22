@@ -193,10 +193,13 @@ public static class Dg {
   // ---------- pairing and authentication ----------
   const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32 symbols, no I/O/0/1
 
-  public static string NewCode() {   // 8 symbols = 40 bits, shown as ABCD-EFGH
-    var b = new byte[8]; using (var r = new RNGCryptoServiceProvider()) r.GetBytes(b);
+  // 12 symbols = 60 bits, shown as ABCD-EFGH-JKLM: too many to try them all on a recorded message. DeskGlide up to 6.0's
+  // first builds shows 8 (40 bits): still accepted when typed, and a pairing made with one keeps working.
+  public static bool CodeOk(string code) { int n = NormCode(code).Length; return n == 12 || n == 8; }
+  public static string NewCode() {
+    var b = new byte[12]; using (var r = new RNGCryptoServiceProvider()) r.GetBytes(b);
     var s = new StringBuilder();
-    for (int i = 0; i < 8; i++) { if (i == 4) s.Append('-'); s.Append(Alphabet[b[i] % 32]); }
+    for (int i = 0; i < 12; i++) { if (i == 4 || i == 8) s.Append('-'); s.Append(Alphabet[b[i] % 32]); }
     return s.ToString();
   }
   public static string NormCode(string code) {
@@ -253,6 +256,19 @@ public static class Dg {
     byte[] tag; try { tag = Convert.FromBase64String(pkt.Substring(0, 44)); } catch (FormatException) { return null; }
     string json = pkt.Substring(45); byte[] b = Encoding.UTF8.GetBytes(json);
     return tag.Length == 32 && Same(Mac(key, b, b.Length), tag, 0, 32) ? json : null;
+  }
+
+  // The same, encrypted ('enc' in cx: both PCs since DeskGlide 6.0): "DGE1" + Encrypt. The names of copied files and of the
+  // PCs are in there. A PC that doesn't know it, and one not heard from yet, gets the signed form.
+  static readonly byte[] EncMark = Encoding.ASCII.GetBytes("DGE1");
+  static byte[] CtlKey(byte[] key) { return SessionKey(key, "control", Array.Empty<byte>()); }
+  public static byte[] SealCtl(byte[] key, string json, bool enc) {
+    if (!enc) return Encoding.UTF8.GetBytes(Seal(key, json));
+    byte[] b = Encoding.UTF8.GetBytes(json); return Files.Cat(EncMark, Encrypt(CtlKey(key), EncMark, b, 0, b.Length));
+  }
+  public static string OpenCtl(byte[] key, byte[] p) {   // either form
+    if (key == null || p.Length < 4 || !p.AsSpan(0, 4).SequenceEqual(EncMark)) return Open(key, Encoding.UTF8.GetString(p));
+    byte[] b = Decrypt(CtlKey(key), EncMark, p, 4, p.Length - 4); return b == null ? null : Encoding.UTF8.GetString(b);
   }
 
   // Audio packet (sound and microphone): [session nonce:16][Encrypt(session key, nonce, [rate:4][channels:2][seq:2][16-bit PCM])].

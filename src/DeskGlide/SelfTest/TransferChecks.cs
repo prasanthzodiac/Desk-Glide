@@ -6,10 +6,14 @@ namespace DeskGlide;
 // Pairing and encryption; files and clipboard over loopback TCP on a test port
 public static partial class SelfTest {
   static void CryptoChecks() {
-    string code = Dg.NewCode(); Check(Regex.IsMatch(code, "^[A-Z2-9]{4}-[A-Z2-9]{4}$", RegexOptions.IgnoreCase), "code format " + code);
+    string code = Dg.NewCode(); Check(Regex.IsMatch(code, "^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$", RegexOptions.IgnoreCase), "code format " + code);
     byte[] k = Pk, k2 = K2;
+    Check(Dg.CodeOk(code) && Dg.CodeOk("abcd-efgh") && !Dg.CodeOk("ABCD-EFGH-JK") && !Dg.CodeOk(""), "codes of 12, or 8 from an older DeskGlide");
     Check(k.Length == 32 && B64(k) == B64(Dg.DeriveKey("ABCDEFGH")), "key ignores case and dashes");
     Check(B64(k) != B64(k2), "different codes, different keys");
+    byte[] ec = Dg.SealCtl(k, "{\"fo\":\"secret.txt\"}", true), sc = Dg.SealCtl(k, "{}", false);
+    Check(Dg.OpenCtl(k, ec) == "{\"fo\":\"secret.txt\"}" && Dg.OpenCtl(k, sc) == "{}" && !Encoding.UTF8.GetString(ec).Contains("secret"), "control messages: encrypted and signed-only ones read, names hidden");
+    ec[ec.Length - 1] ^= 1; Check(Dg.OpenCtl(k, ec) == null && Dg.OpenCtl(Dg.DeriveKey("ZZZZZZZZ"), sc) == null && Dg.OpenCtl(k, new byte[4]) == null && Dg.OpenCtl(k, Encoding.ASCII.GetBytes("DGE1")) == null, "control messages: tampered, other key, garbage refused");
     string p = Dg.Seal(k, "{\"n\":\"x\",\"t\":1}");
     Check(Dg.Open(k, p) == "{\"n\":\"x\",\"t\":1}", "control message round trip");
     Check(Dg.Open(k2, p) == null, "control message with wrong key accepted");

@@ -42,6 +42,7 @@ public class Config {
   public string PeerMac = "";                        // DeskGlide 6: the other PC's MAC address, for Wake-on-LAN
   public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
   public long PeerT;                                  // DeskGlide 6: the newest timestamp seen from the other PC (Rules.Fresh)
+  public bool PeerEnc;                                // the other PC reads encrypted state messages ('enc' in cx)
   public bool WasBad { get; private set; }            // Load couldn't read the file: it is now config.json.bad, these are the defaults (a property: not saved)
   public JsonObject Extra = new();   // unknown properties, kept as they were
 
@@ -53,7 +54,7 @@ public class Config {
     var c = new Config { Link = !File.Exists(path) };
     JsonNode headphones = null; bool hadHeadphones = false;
     if (File.Exists(path)) {
-      JsonObject o = null; try { o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; } catch (JsonException) { }
+      JsonObject o = null; try { o = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; _ = o?.Count; } catch (Exception e) when (e is JsonException or ArgumentException) { o = null; }   // Count: the same name twice shows only now
       if (o == null) { File.Move(path, path + ".bad", true); return new Config { Link = true, WasBad = true }; }   // damaged (a power cut, an edit): start, don't crash at every start
       foreach (var kv in o) {
         var f = Find(kv.Key);
