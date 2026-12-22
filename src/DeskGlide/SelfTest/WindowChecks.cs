@@ -18,8 +18,8 @@ public static partial class SelfTest {
     foreach (var (name, t) in new[] { ("light", MainWindow.Light), ("dark", MainWindow.Dark) }) {
       var low = new List<string>();
       void Need(double min, string fores, string backs) { foreach (string f in fores.Split(' ')) foreach (string b in backs.Split(' ')) { double c = Contrast(t[f], t[b]); if (c < min) low.Add(f + " on " + b + " " + c.ToString("0.0")); } }
-      Need(4.5, "Fg Fg2", "Bg Side NavOn Card Desk Inset Btn Field"); Need(4.5, "Accent Good Warn Bad", "Bg Card"); Need(4.5, "Accent", "Side"); Need(4.5, "AccentFg", "Accent");
-      Need(3, "Line2", "Card Field"); Need(3, "Accent", "Desk Inset"); Need(3, "Bad", "Side");
+      Need(4.5, "Fg Fg2", "Bg NavOn Card Inset Btn Field"); Need(4.5, "Good Warn Bad", "Bg Card"); Need(4.5, "AccentFg", "Accent"); Need(4.5, "OnMouse", "Mouse");
+      Need(3, "Line2", "Card Field"); Need(3, "Accent", "Bg Card Inset"); Need(1.5, "Mouse", "Card Bg");
       Check(low.Count == 0, "window: contrast, " + name + (low.Count > 0 ? ": " + string.Join(", ", low) : ""));
     }
 
@@ -35,7 +35,7 @@ public static partial class SelfTest {
         void Mouse(string on, string off) {
           w.UpdateLayout(); w.Refresh(); w.UpdateLayout();
           Border lit = Get<Border>(on), other = Get<Border>(off); var p = Get<System.Windows.Shapes.Path>("Pointer");
-          if (!Equals(lit.Background, w.Resources["Accent"]) || !Equals(other.Background, w.Resources["Card"])) bad.Add(on + " isn't the one lit");
+          if (!Equals(lit.Background, w.Resources["Mouse"]) || !Equals(other.Background, w.Resources["Card"])) bad.Add(on + " isn't the one lit");
           var t = (TranslateTransform)p.RenderTransform; t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null);   // the glide is only for the eye
           var grid = Get<Grid>("LayoutGrid"); var box = new Rect(lit.TranslatePoint(new Point(), grid), lit.RenderSize);
           if (p.Visibility != Visibility.Visible) bad.Add("no pointer on " + on);

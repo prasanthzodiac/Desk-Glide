@@ -122,7 +122,7 @@ The window has a list of pages on the left. Each page starts with what is happen
 
 | Page | What it does |
 |---|---|
-| **Home** | Both screens: the one that has the mouse is lit. Drag the other PC's screen to where it sits, or pick Left / Right / Above / Below. **Switch monitor now**, and **Health**: one line per area, with a button when DeskGlide can fix it. |
+| **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it sits, or pick Left / Right / Above / Below. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
 | **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, locking both PCs together, and admin control. |
 | **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
 | **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
