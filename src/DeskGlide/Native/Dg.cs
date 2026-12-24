@@ -119,6 +119,25 @@ public static class Dg {
     return v;
   }
 
+  // Another of the monitor's settings (0x10 brightness, 0x62 speaker volume), in percent of its own range; -1 = it has none
+  public static int GetVcp(string id, byte code) {
+    int v = -1; Each((m, i, p) => { uint cur, max; if (i == id && v < 0 && GetVCPFeatureAndVCPFeatureReply(m.h, code, IntPtr.Zero, out cur, out max) && max > 0) v = (int)Math.Round(Math.Min(cur, max) * 100.0 / max); }); return v;
+  }
+  public static bool SetVcp(string id, byte code, int percent) {
+    bool ok = false; Each((m, i, p) => { uint cur, max; if (i == id && GetVCPFeatureAndVCPFeatureReply(m.h, code, IntPtr.Zero, out cur, out max) && max > 0) { uint v = (uint)Math.Round(max * Math.Clamp(percent, 0, 100) / 100.0); ok |= v == cur || SetVCPFeature(m.h, code, v); } }); return ok;
+  }
+  // What the monitor says it can do ("(prot(monitor)...vcp(10 12 60(11 12 0F))...)"), or "". Takes a second or two
+  [DllImport("dxva2.dll")] static extern bool GetCapabilitiesStringLength(IntPtr h, out uint n);
+  [DllImport("dxva2.dll", CharSet=CharSet.Ansi)] static extern bool CapabilitiesRequestAndCapabilitiesReply(IntPtr h, StringBuilder s, uint n);
+  public static string Caps(string id) {
+    string o = ""; Each((m, i, p) => { uint n; if (i != id || o != "" || !GetCapabilitiesStringLength(m.h, out n) || n == 0 || n > 65536) return; var s = new StringBuilder((int)n); if (CapabilitiesRequestAndCapabilitiesReply(m.h, s, n)) o = s.ToString(); }); return o;
+  }
+  public static string GpuName() {   // the graphics card that drives the main screen: whether DDC/CI works can depend on it
+    var dd = new DISPLAY_DEVICE(); dd.cb = Marshal.SizeOf(dd);
+    for (uint i = 0; EnumDisplayDevices(null, i, ref dd, 0); i++) { if ((dd.state & 4) != 0) return dd.text; dd.cb = Marshal.SizeOf(dd); }
+    return "unknown graphics";
+  }
+
   // ---------- display configuration: take a switched-away monitor off this PC's desktop, and put it back ----------
   [StructLayout(LayoutKind.Sequential)] struct LUID { public uint lo; public int hi; }
   [StructLayout(LayoutKind.Sequential)] struct PathSource { public LUID adapter; public uint id, mode, status; }

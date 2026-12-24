@@ -242,8 +242,10 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // the other PC ({ t; c }, for 5 s). sy: the mouse is kept on one PC (from the keyboard PC). All in App/Alerts.cs.
   // With 'now', wp: the control center is open here, so the other PC sends np, what plays there ({ t; a; p; i = the cover's id, to
   // ask for on the file port as "art:<id>" }). App/Media.cs.
+  // ui: seconds since this PC was last used. lw: the monitor's brightness and volume before they were first changed here ({ bright; volume }).
+  // With 'rich', a clipboard offer (co) can be of kind "rich": text with its formatting (App/Sharing.cs).
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc", "alert", "media", "now" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc", "alert", "media", "now", "rich" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -256,7 +258,7 @@ public static partial class Rules {   // Health.cs: the window's Health list
       ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null,
       ["al"] = cfg.Alerts && s.AlertOut != null && Ps.NowMs - s.AlertOut.T < 15000 ? s.AlertOut.Json() : null,
       ["mk"] = s.MediaOut != null && Ps.NowMs - s.MediaOut.T < 5000 ? s.MediaOut.Json() : null, ["sy"] = s.Stay,
-      ["wp"] = s.Panel, ["np"] = DateTime.UtcNow < s.PeerWants ? s.MyNow?.Json() : null
+      ["ui"] = s.Idle, ["lw"] = cfg.LookWas.Count > 0 ? Ps.Obj(cfg.LookWas) : null, ["wp"] = s.Panel, ["np"] = DateTime.UtcNow < s.PeerWants ? s.MyNow?.Json() : null
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

@@ -64,6 +64,15 @@
       <TextBlock x:Name="MeTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       <TextBlock x:Name="MePc" FontSize="12" Foreground="{DynamicResource Fg2}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/></StackPanel>
   </DockPanel></Border>
+  <!-- the monitor, for this PC: brightness and its speakers, if it has them -->
+  <Border x:Name="LookCard" Style="{StaticResource CardBox}" Margin="0,0,0,10" Padding="18,10,16,11"><StackPanel>
+    <DockPanel x:Name="BrightRow" ToolTip="The monitor's brightness, remembered for this PC">
+      <TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" Text="&#xE706;"/><TextBlock x:Name="BrightPct" DockPanel.Dock="Right" Width="44" TextAlignment="Right" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource Fg2}"/>
+      <Slider x:Name="Bright" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" AutomationProperties.Name="Brightness of the monitor, for this PC"/></DockPanel>
+    <DockPanel x:Name="SpeakRow" Margin="0,6,0,0" ToolTip="The monitor's own speakers, remembered for this PC">
+      <TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" Text="&#xE7F5;"/><TextBlock x:Name="SpeakPct" DockPanel.Dock="Right" Width="44" TextAlignment="Right" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource Fg2}"/>
+      <Slider x:Name="Speak" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" AutomationProperties.Name="Volume of the monitor's speakers, for this PC"/></DockPanel>
+  </StackPanel></Border>
   <UniformGrid Columns="2" Margin="-5,-5,-5,5">
     <ToggleButton x:Name="QStay" Style="{StaticResource Quick}" Margin="5" Uid="&#xE962;" Content="Keep mouse here"/>
     <ToggleButton x:Name="QMon" Style="{StaticResource Quick}" Margin="5" Uid="&#xE7F4;" Content="Monitor"/>

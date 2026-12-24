@@ -103,6 +103,7 @@ public partial class MainWindow : Window {
     Toggle(DetachToggle, core.SetDetach);
     Toggle(WakeToggle, core.SetWake);
     Toggle(AlertToggle, core.SetAlerts);
+    Toggle(AwakeToggle, core.SetKeepAwake);
     Toggle(StayToggle, core.SetStay);
     Click(OpenCenter, core.TogglePanel);
     Toggle(HpAutoToggle, core.SetHpAuto);
@@ -114,7 +115,7 @@ public partial class MainWindow : Window {
     Picked(HpMe, () => core.SetHp(core.Name)); Picked(HpPeer, () => core.SetHp(core.C.Peer));
     Vol.ValueChanged += (s, e) => On(() => core.SetVolume((int)Vol.Value));
     Click(SwitchNow, core.SwitchMonitor);
-    Click(TestMon, core.TestMonitor);
+    Click(TestMon, core.CheckMonitor); Click(TrySwitch, core.TrySwitch); Click(CopyCheck, core.CopyCheck); Click(OpenMons, core.OpenMonitors);
     Click(ShowCode, core.ShowCode);
     Click(PairGo, () => core.PairEntered(CodeIn.Text)); OnEnter(CodeIn, core.PairEntered);
     Click(AddrGo, () => core.UseAddress(AddrIn.Text)); OnEnter(AddrIn, core.UseAddress);
@@ -329,6 +330,7 @@ public partial class MainWindow : Window {
     SwitchNow.IsEnabled = core.SwitchPlan().Count > 0;
     SwitchNow.ToolTip = "Show " + peer + " on the monitor now";
     MonMsg.Text = S.MonMsg; MonMsg.Foreground = B(S.MonErr ? "Bad" : "Fg2"); ShowIf(MonMsg, S.MonMsg != "");
+    ShowCheck(peer);
 
     // keyboard & mouse
     KmMe.Content = me; KmPeer.Content = peer; KmPeer.IsEnabled = paired;
@@ -425,7 +427,7 @@ public partial class MainWindow : Window {
 
     // settings
     bool startup = core.StartupOn;
-    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake; AlertToggle.IsChecked = C.Alerts;
+    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake; AlertToggle.IsChecked = C.Alerts; AwakeToggle.IsChecked = C.KeepAwake;
     StayToggle.IsChecked = S.Stay || S.PeerStay; StayToggle.IsEnabled = core.CanStay;
     StayWhy.Text = core.CanStay || !paired || C.KmHost == "" || Ps.Eq(C.KmHost, core.Name) ? "It doesn't cross the edge until you turn this off. " + C.HotkeyStay + " does the same, on either PC." : "Turn this on at " + C.KmHost + ", or press its key: its keyboard and mouse are the shared ones.";
     CenterWhy.Text = "What plays on both PCs, its buttons and volume, and quick switches. Click DeskGlide's icon by the clock, or press " + C.HotkeyPanel + "."; OpenCenter.IsEnabled = paired;
@@ -547,6 +549,21 @@ public partial class MainWindow : Window {
   public void SaveShot(string path, int scale = 1) {
     if (Main.IsVisible) Height += Scroller.ScrollableHeight;   // the whole page
     Picture(this, theme == "dark", path, scale);
+  }
+  List<CheckLine> checkShown;
+  void ShowCheck(string peer) {
+    var lines = core.CheckLines; ShowIf(CheckBox1, lines.Count > 0); TestMon.IsEnabled = !core.Checking;
+    ShowIf(CheckKeys, core.CheckResult != ""); ShowIf(TryWhy, core.CheckResult != ""); TrySwitch.IsEnabled = core.CanTrySwitch;
+    TryWhy.Text = core.Checking ? "Trying it: the screen shows " + peer + " for a few seconds, then comes back." : core.CanTrySwitch ? "Try a switch shows " + peer + " for about 6 seconds, then this PC again. If it doesn't come back, press the monitor's input button."
+      : !core.PeerOnline ? "To try a switch, " + peer + " must be on and connected." : !core.C.Monitor || core.C.Paused ? "To try a switch, turn on Monitor follows mouse and make sure DeskGlide isn't paused." : "";
+    if (ReferenceEquals(lines, checkShown)) return;
+    checkShown = lines; CheckList.Children.Clear();
+    foreach (var l in lines) {
+      var row = new DockPanel { Margin = new Thickness(0, CheckList.Children.Count == 0 ? 0 : 9, 0, 0) };
+      string glyph = l.Color == "good" ? "\uE73E" : l.Color == "bad" ? "\uE711" : l.Color == "warn" ? "\uE7BA" : "\uE946";
+      var mark = Styled(new TextBlock { Text = glyph, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 14, 0) }, "Glyph"); mark.SetResourceReference(TextBlock.ForegroundProperty, l.Color == "good" ? "Good" : l.Color == "bad" ? "Bad" : l.Color == "warn" ? "Warn" : "Fg2");
+      row.Children.Add(mark); row.Children.Add(Styled(new TextBlock { Text = l.Text }, "Body")); CheckList.Children.Add(row);
+    }
   }
   internal static void Picture(Window win, bool dark, string path, int scale, int bar = 32) {   // bar: the title bar drawn above it, 0 = none
     var root = (Panel)win.Content; root.Background = win.Background;

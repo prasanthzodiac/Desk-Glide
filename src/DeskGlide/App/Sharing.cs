@@ -1,20 +1,41 @@
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using WinClip = System.Windows.Forms.Clipboard;
 
 namespace DeskGlide;
 
 // Files, text and pictures: copy on one PC, paste on the other. The PC where they were copied offers them in its state
 // message; the other PC pulls them (Files, Clip) when the mouse arrives there.
+public static partial class Rules {
+  // Copied text with its formatting, for a PC that takes it ('rich'): { t; h = Windows' HTML clipboard format; r = rich text }.
+  // null = it has none. Formatting over 4 MB (pictures inside a document) is left out, the bigger kind first
+  public static byte[] RichClip(string text, string html, string rtf) {
+    if (string.IsNullOrEmpty(html)) html = null; if (string.IsNullOrEmpty(rtf)) rtf = null;
+    const int max = 4 << 20;
+    if ((html?.Length ?? 0) + (rtf?.Length ?? 0) > max) { if ((html?.Length ?? 0) > (rtf?.Length ?? 0)) html = null; else rtf = null; if ((html ?? rtf)?.Length > max) html = rtf = null; }
+    if (html == null && rtf == null) return null;
+    return Encoding.UTF8.GetBytes(new JsonObject { ["t"] = text, ["h"] = html, ["r"] = rtf }.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+  }
+  public static System.Windows.Forms.DataObject RichData(byte[] b) {
+    var o = JsonNode.Parse(b).AsObject(); var d = new System.Windows.Forms.DataObject();
+    string t = Ps.Str(o["t"]), h = Ps.Str(o["h"]), r = Ps.Str(o["r"]);
+    if (t != "") d.SetText(t, System.Windows.Forms.TextDataFormat.UnicodeText);
+    if (h != "") d.SetText(h, System.Windows.Forms.TextDataFormat.Html);
+    if (r != "") d.SetText(r, System.Windows.Forms.TextDataFormat.Rtf);
+    return d;
+  }
+}
 public partial class AppCore {
   public bool LinkUsed { get { return S.Link != null || Rules.SvcOn(S.Svc); } }   // keyboard and mouse sharing: this app's Link, or (admin control) the service's
 
   void CheckClipboard() {   // the clipboard changed: offer copied files (and with Link, text and pictures) to the other PC
     MsgWin.ClipChanged = false;
-    string[] list = new string[0]; string text = null; Image img = null;
+    string[] list = new string[0]; string text = null, html = null, rtf = null; Image img = null;
     try {
       if (WinClip.ContainsFileDropList()) list = WinClip.GetFileDropList().Cast<string>().ToArray();
       else if (LinkUsed && (DateTime.UtcNow - S.ClipSetAt).TotalSeconds > 1) {   // not the change DeskGlide just made
-        if (WinClip.ContainsText()) text = WinClip.GetText(); else if (WinClip.ContainsImage()) img = WinClip.GetImage();
+        if (WinClip.ContainsText()) { text = WinClip.GetText(); if (S.PeerCx.Contains("rich")) { html = Format(System.Windows.Forms.TextDataFormat.Html); rtf = Format(System.Windows.Forms.TextDataFormat.Rtf); } } else if (WinClip.ContainsImage()) img = WinClip.GetImage();
       } else if (LinkUsed) return;
     } catch {   // another app is holding the clipboard: look again on the next ticks, for up to 3 s
       S.ClipBusyAt ??= DateTime.UtcNow;
@@ -22,8 +43,8 @@ public partial class AppCore {
       return;
     }
     S.ClipBusyAt = null;
-    if (!C.Files) { text = null; img?.Dispose(); img = null; }   // the switch covers text and pictures too
-    OfferClip(text, img);
+    if (!C.Files) { text = html = rtf = null; img?.Dispose(); img = null; }   // the switch covers text and pictures too
+    OfferClip(text, img, html, rtf);
     if (!C.Files) return;
     if (list.Length > 0 && Ps.Eq(string.Join("|", list), S.Pasted)) return;   // the files DeskGlide just put there
     copied = null;
@@ -52,9 +73,10 @@ public partial class AppCore {
     Say("Offering " + Rules.OfferText(S.Offer)); SendState();
   }
 
-  void OfferClip(string text, Image img) {   // text or a picture for the other PC, pulled when the mouse gets there
+  static string Format(System.Windows.Forms.TextDataFormat f) { try { return WinClip.ContainsText(f) ? WinClip.GetText(f) : null; } catch { return null; } }   // the plain text goes on without it
+  void OfferClip(string text, Image img, string html, string rtf) {   // text or a picture for the other PC, pulled when the mouse gets there
     string kind = ""; byte[] bytes = null;
-    if (!string.IsNullOrEmpty(text)) { kind = "text"; bytes = Encoding.UTF8.GetBytes(text); }
+    if (!string.IsNullOrEmpty(text)) { bytes = Rules.RichClip(text, html, rtf); kind = bytes != null ? "rich" : "text"; bytes ??= Encoding.UTF8.GetBytes(text); }
     else if (img != null) { using (img) using (var ms = new MemoryStream()) { img.Save(ms, ImageFormat.Png); kind = "png"; bytes = ms.ToArray(); } }
     string sig = bytes != null ? Dg.Hex(SHA256.HashData(bytes)) : "";
     if (sig == S.ClipSig) return;
@@ -77,11 +99,11 @@ public partial class AppCore {
     Clip.Status = "";
     if (st != "ok") { if (st != "error: gone") Say("Couldn't get the clipboard from " + PeerLabel + ": " + Unerror(st)); return; }
     byte[] b = Clip.Result; S.ClipSetAt = DateTime.UtcNow;
-    bool png = Clip.ResultKind == "png";
+    bool png = Clip.ResultKind == "png", rich = Clip.ResultKind == "rich";
     try {
-      object d = png ? Image.FromStream(new MemoryStream(b)) : Encoding.UTF8.GetString(b);
+      object d = png ? Image.FromStream(new MemoryStream(b)) : rich ? Rules.RichData(b) : Encoding.UTF8.GetString(b);
       WinClip.SetDataObject(d, true, 30, 100);   // another app may be holding the clipboard: keep trying for 3 s
-      Say("Clipboard from " + PeerLabel + ": " + (png ? "a picture" : "text") + ", " + Rules.SizeText(b.Length) + ".");
+      Say("Clipboard from " + PeerLabel + ": " + (png ? "a picture" : rich ? "text with its formatting" : "text") + ", " + Rules.SizeText(b.Length) + ".");
     } catch {   // forget it was fetched, so the next time the mouse comes here gets it again (copying the same thing again there sends nothing new)
       S.ClipGot = ""; Say("The clipboard here was busy. Move the mouse to " + PeerLabel + " and back to get it again.", "error");
     }

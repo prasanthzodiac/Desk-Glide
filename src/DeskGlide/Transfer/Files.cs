@@ -38,7 +38,7 @@ public static class Files {
     });
     t.IsBackground = true; t.Start();
   }
-  const int MaxServing = 16; static int serving;   // connections at once: anyone on the network can connect, the key is checked after
+  const int MaxServing = 16; static int serving; public static int Serving { get { return Volatile.Read(ref serving); } }   // connections at once: anyone on the network can connect, the key is checked after
   public static volatile string ListenError = "";
   static void ServeOne(TcpClient c) {
     bool handed = false;

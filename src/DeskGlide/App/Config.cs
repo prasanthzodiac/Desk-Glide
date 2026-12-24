@@ -43,6 +43,8 @@ public class Config {
   public bool Wake = true;                            // wake the other PC when the user reaches for it while it sleeps
   public bool Alerts = true;                          // DeskGlide 6: an app on the PC you can't see wants attention (this PC only, not synced)
   public string HotkeyStay = "Ctrl+Alt+Down", HotkeyMedia = "Ctrl+Alt+Up", HotkeyPanel = "Ctrl+Alt+D";   // keep the mouse on one PC; play or pause the other PC; the control center
+  public bool KeepAwake = true;                       // DeskGlide 6: this PC stays awake while the other one is used (this PC only, not synced)
+  public Dictionary<string, int> Look = Ps.Map(), LookWas = Ps.Map();   // the monitor's "bright" and "volume" (percent) while this PC is on it, empty = left alone; how they were before the first change here
   public long PeerT;                                  // DeskGlide 6: the newest timestamp seen from the other PC (Rules.Fresh)
   public bool PeerEnc;                                // the other PC reads encrypted state messages ('enc' in cx)
   public int Agreed;                                  // the AppCore.Policy this user agreed to (this PC only)

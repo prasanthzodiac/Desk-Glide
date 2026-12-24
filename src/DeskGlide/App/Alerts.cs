@@ -119,6 +119,8 @@ public partial class AppCore {
     if (k != null && k.T > S.MediaSeen) { S.MediaSeen = k.T; MediaHere(k.C); }
     if (Ps.Bool(m["wp"])) { if (S.PeerWants < DateTime.UtcNow) readAt = DateTime.MinValue; S.PeerWants = DateTime.UtcNow.AddSeconds(5); } else S.PeerWants = DateTime.MinValue;   // it says so every 2 s
     if (S.Panel && NowPlaying.From(m["np"]) is { } np) S.PeerNow = np;
+    S.PeerIdle = Ps.Int(m["ui"]);   // an older version doesn't say: in use
+    if (m["lw"] is JsonObject lw && Rules.TakeLook(C, Ps.IntMap(lw))) SaveConfig();
     bool stay = Ps.Bool(m["sy"]);
     if (stay != S.PeerStay) { S.PeerStay = stay; if (S.Active == "me") Say(stay ? "The mouse stays on this PC. Press the same keys again to let it cross." : "The mouse can cross again.", "info"); }
   }

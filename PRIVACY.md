@@ -15,12 +15,12 @@ Only after you paired them with a code, and only to that PC:
 | Keyboard and mouse input | while the mouse is on the other PC |
 | Sound | while sound sharing is on and the headphones are at the other PC |
 | Microphone | only if you turn it on; it is off at first |
-| Text and pictures you copy, passwords you copy included | when the mouse goes to the other PC |
+| Text and pictures you copy, passwords you copy included. Text comes with its formatting, which can hold the address of the web page it is from | when the mouse goes to the other PC |
 | Files you copy or drag across | when the mouse goes to the other PC |
 | Names, number and size of the files you copy, and that you copied text or a picture | as soon as you copy |
 | The name of an app that shows a notification or flashes in the taskbar, never what the notification says | while the mouse is on the other PC, unless you turn **Alerts from the PC you can't see** off |
 | Title, artist, cover picture and playing state of what plays | only while the control center is open on the other PC |
-| PC names, network and MAC addresses, monitor names and inputs, DeskGlide's settings and version | all the time DeskGlide runs, so the two find each other and stay the same |
+| PC names, network and MAC addresses, monitor names and inputs, how long the PC has been unused, DeskGlide's settings and version | all the time DeskGlide runs, so the two find each other and stay the same |
 | DeskGlide's log, the one from its previous start, the admin control service's log and the settings without the keys | when you click **Get log** on the other PC |
 
 The switch **Copy and paste between the PCs** turns all copying off. Most settings are shared: the microphone turned on at one PC is on for both.
@@ -49,6 +49,7 @@ From the Microsoft Store, settings and logs are in the app's own folder and go w
 - **From the Microsoft Store:** nothing. Microsoft installs and updates the app under its own [privacy statement](https://privacy.microsoft.com/privacystatement).
 - **From GitHub:** once a day DeskGlide asks GitHub whether there is a newer version, and downloads it if you say so. GitHub sees your IP address, under its own [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 - A link you click in the app opens in your browser.
+- **Copy the result**, after checking your monitor, puts its model and abilities, your Windows version and your graphics card on your clipboard. It goes nowhere unless you paste it.
 - **Copy diagnostics** puts a text for a bug report on your clipboard, with PC names, addresses, settings (not the keys) and the last log lines. It goes nowhere unless you paste it; read it before you post it.
 - If DeskGlide crashes, Windows may send Microsoft a crash report, as for any app. You control that in Windows' privacy settings.
 

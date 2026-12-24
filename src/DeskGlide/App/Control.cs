@@ -14,6 +14,7 @@ public partial class AppCore {
   public void SendState() {
     if (S.Key == null) return;
     S.T = Math.Max(S.T + 1, Ps.NowMs);   // strictly increasing, the peer drops replays
+    S.Idle = IdleSeconds();
     byte[] b = Dg.SealCtl(S.Key, Rules.StateJson(C, S, Name), C.PeerEnc);
     // broadcast finds the peer (and re-finds it when its address changes); unicast reaches it where broadcast doesn't
     var to = new List<IPAddress>();

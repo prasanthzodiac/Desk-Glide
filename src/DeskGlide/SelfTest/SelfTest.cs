@@ -51,6 +51,7 @@ public static partial class SelfTest {
       Area("logs, diagnostics, fetch once", DiagChecks);
       Area("wake and health", WakeChecks);
       Area("alerts, media keys, mouse kept on one PC", AlertChecks);
+      Area("awake, formatted copy, monitor", DeskChecks);
       Area("window", WindowChecks);
       Console.WriteLine("self-check ok (" + n + " checks)");
       return 0;

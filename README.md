@@ -41,11 +41,13 @@
 - **Monitor follows the mouse,** on every DDC/CI monitor you choose, each with its own input per PC. DeskGlide learns the inputs itself and checks that the monitor really switched.
 - **Hotkeys:** Ctrl+Alt+Right shows the other PC, Ctrl+Alt+Left this one, without moving the mouse (configurable).
 - **Alerts from the PC you can't see:** when an app on the hidden PC shows a notification or flashes in the taskbar, its name pops up where you are. Click it and the mouse, keyboard and screen go there. Only the app's name is sent, never what the notification says.
+- **Brightness and speaker volume for each PC:** set them in the control center, and the monitor changes to each PC's own when that PC comes on screen. For monitors that allow it.
+- **The other PC stays awake** while you use this one, so its sound, alerts and connection don't drop out. It still turns off its screen and locks as usual.
 - **Control center:** click the icon by the clock. It shows what plays on both PCs with cover, title and artist, with previous, play or pause, next and the volume, and switches for the mouse, monitor, sound, microphone and alerts. **Ctrl+Alt+Up** plays or pauses the other PC from anywhere.
 - **Keep the mouse on one PC:** Ctrl+Alt+Down stops it crossing the edge until you press it again.
 - **Sound:** hear the PC that has the mouse, or both at once, in the headphones on either PC. While you listen to the other PC, the headphones PC mutes its own apps.
 - **Microphone:** your headset microphone works in apps on the other PC too (with VB-Cable there), all the time or only while the mouse is there.
-- **Copy and paste files and folders** between the PCs: copy, move the mouse, press Ctrl+V in Explorer. Up to 2 GB by default. Text and pictures too (up to 32 MB).
+- **Copy and paste files and folders** between the PCs: copy, move the mouse, press Ctrl+V in Explorer. Up to 2 GB by default. Text and pictures too (up to 32 MB), text with its formatting: tables, links, bold and colors.
 - **Lock both PCs together** with Win+L (optional), and **game mode** for games that hold the pointer.
 - **Admin control (optional):** with a small Windows service on the controlled PC, the keyboard and mouse also work in admin windows, UAC prompts and the lock and sign-in screen there, and Ctrl+Alt+End presses Ctrl+Alt+Del there. See [Admin control](#admin-control-optional).
 - **Optional:** take a monitor that shows the other PC off this PC's desktop, so windows and the pointer can't get lost on it.
@@ -82,7 +84,7 @@ Also: a local panic key, Win+L on both PCs, the entry point following the pointe
 ## Requirements
 
 - 64-bit Windows 10 or 11 on both PCs (Intel or AMD; Windows 11 also on ARM), on the same network (or see [PCs on different networks](#pcs-on-different-networks))
-- A monitor with DDC/CI turned on (most have it on by default; look in the monitor's on-screen menu), connected to both PCs on different inputs
+- A monitor with DDC/CI turned on (most have it on by default; look in the monitor's on-screen menu; see the [tested monitors](docs/monitors.md)), connected to both PCs on different inputs
 - For the microphone: [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) on the PC without the headphones
 
 ## Install
@@ -132,11 +134,11 @@ The window has a list of pages on the left. Each page starts with what is happen
 |---|---|
 | **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it stands on your desk, or pick Left / Right / Above / Below; the mouse crosses anywhere along that edge. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
 | **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, keeping the mouse on one PC, locking both PCs together, and admin control. |
-| **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
+| **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now**, and **Check my monitor**: what it can do, a try there and back, and a result to share. |
 | **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, the control center, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
 | **Copy files** | On or off, what was copied where, progress, the largest copy, and **Open received files** (`Downloads\DeskGlide`). |
 | **Pairing** | Show or type a code; Unpair. |
-| **Settings** | Start with Windows, Pause, waking the other PC, alerts from it, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
+| **Settings** | Start with Windows, Pause, waking the other PC, keeping this one awake, alerts, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
 | **Help & logs** | This README, a copy of the diagnostics for a bug report, this PC's log and the other PC's. |
 
 Settings that both PCs share (sound mode, headphones, microphone mode, monitors to switch, layout, keyboard PC, keyboard and mouse sharing, locking together) sync automatically; the newest change wins.
@@ -274,7 +276,7 @@ Click **Open log** on the Help & logs page to see what DeskGlide saw and did.
 
 - **"Looking for ...":** the PCs can't reach each other. Allow DeskGlide through Windows Firewall on Private networks on both, use the same network (not a guest Wi-Fi), or set the other PC's address.
 - **The monitor doesn't switch:** click **Test**. It says whether each monitor answers and which inputs DeskGlide knows. "Not learned yet": show that PC on the monitor once. Wrong input: set `inputOverride`.
-- **"Didn't accept the switch":** turn on DDC/CI in the monitor's menu. Some monitors only accept input changes with the input set to manual rather than auto.
+- **"Didn't accept the switch":** click **Check my monitor** on the Monitor page. Then turn on DDC/CI in the monitor's menu. Some monitors only accept input changes with the input set to manual rather than auto.
 - **The pointer doesn't cross:** the Keyboard & mouse page says why (waiting for the other PC, another sharing app still running, the other PC needs an update). Check the side on Home, and that a game isn't holding the pointer. "Waiting for": allow DeskGlide through Windows Firewall on Private networks (UDP 6993) on both PCs.
 - **A key seems stuck:** press the panic key (Ctrl+Alt+Pause); it releases every key on this PC and, when connected, on the other one.
 - **No sound or microphone:** the Sound & microphone page says why.

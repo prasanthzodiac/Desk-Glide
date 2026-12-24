@@ -70,23 +70,6 @@ public partial class AppCore {
     if (!string.IsNullOrEmpty(r)) Say("Couldn't put the monitors back on this PC's desktop: " + r + ". Press Win+P and choose Extend.", "error"); else Say("Put the monitors back on this PC's desktop.");
   }
 
-  public void TestMonitor() {   // read-only: says what would happen
-    string peer = PeerLabel; RefreshMonitors();
-    if (S.Mons.Count == 0) { S.MonErr = true; S.MonMsg = "Windows lists no monitor that DeskGlide can talk to."; return; }
-    var lines = new List<string>();
-    foreach (var m in S.Mons) {
-      int v = Dg.GetInputOf(m.Id), to = SwitchPlan().Find(p => p.Id == m.Id)?.To ?? 0;
-      if (v < 0) { lines.Add(m.Name + " didn't answer: turn on DDC/CI in its on-screen menu."); continue; }
-      string line = m.Name + " answers and shows " + Rules.InputName(v) + (C.Inputs.TryGetValue(m.Id, out int mine) && v == mine ? " (this PC)" : v == to ? " (" + peer + ")" : "") + ".";
-      if (C.MonOff.Any(x => Ps.Eq(x, m.Id))) line += " It stays put when the mouse moves.";
-      else if (to != 0) line += " When the mouse moves to " + peer + ", it switches to " + Rules.InputName(to) + ".";
-      else line += " Show " + peer + " on it once so DeskGlide learns its input.";
-      lines.Add(line);
-    }
-    S.MonErr = lines.Any(l => l.Contains("didn't answer")); S.Ddc = !lines.All(l => l.Contains("didn't answer"));
-    S.MonMsg = string.Join("\n", lines) + (!C.Monitor ? "\nMonitor follows mouse is off, so nothing switches by itself." : "");
-  }
-
   // Learn this PC's monitor input while it is on screen (retry if the monitor still shows the other PC)
   void LearnInput(DateTime now) {
     if (S.Active != "me" || S.InputOk || (now - S.ActiveSince).TotalSeconds < 3 || (now - S.ReadAt).TotalSeconds < 10) return;

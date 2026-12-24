@@ -100,7 +100,7 @@ static class Program {
       }
       var win = new MainWindow(core, false, true);
       win.ShowWindow();
-      if (o.Page != null) win.ShowPage(o.Page);
+      if (o.Page == "check") { core.DemoCheck(); win.ShowPage("Monitor"); } else if (o.Page != null) win.ShowPage(o.Page);
       var t = new System.Windows.Forms.Timer { Interval = 1500 };   // layout, fonts and images settle first
       t.Tick += (s, e) => { t.Stop(); try { win.SaveShot(png, Math.Clamp(o.Scale, 1, 4)); } finally { System.Windows.Forms.Application.Exit(); } };
       t.Start();

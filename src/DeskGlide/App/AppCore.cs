@@ -181,7 +181,7 @@ public partial class AppCore {
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();
     CheckSwitch();
-    if (O.Shot == null) { PollAlerts(now, online); TickMedia(now); }
+    if (O.Shot == null) { PollAlerts(now, online); TickMedia(now); TickAwake(online); TickCheck(now); TickLook(now); LookFollow(); }
     if (S.VolAt != null && (now - S.VolAt.Value).TotalMilliseconds >= 400) { S.VolAt = null; Changed(); }   // slider: sync when it stops moving
 
     if ((now - S.MonAt).TotalSeconds >= 30) { S.MonAt = now; RefreshMonitors(); }
@@ -214,7 +214,7 @@ public partial class AppCore {
     Say("Mouse is on " + (nw == "me" ? "this PC" : C.Peer != "" ? C.Peer : screen) + ".");
     if (S.Server) SendState();   // tell the peer right away; it wakes its screen when the mouse arrives there
     if (nw == "me" && old != null) Dg.WakeDisplay();   // so the monitor doesn't switch to a sleeping screen
-    if (nw == "me") { ReattachMonitors(); FetchFiles(); FetchClip(); }
+    if (nw == "me") { ReattachMonitors(); FetchFiles(); FetchClip(); LookArrived(); }
     if (nw == "me" && old == "peer" && C.Monitor && !C.Paused && (S.Link?.Up == false || !PeerOnline)) TakeMonitors();
     // The PC on screen sends the switch: many monitors ignore DDC from an input they aren't showing.
     if (old == "me" && nw == "peer" && C.Monitor && !C.Paused && !(S.Wiz is > 0 and < 5)) SwitchMonitor();   // not before the setup guide has asked whether they share one

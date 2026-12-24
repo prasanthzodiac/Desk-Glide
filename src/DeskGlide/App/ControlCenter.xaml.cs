@@ -31,6 +31,7 @@ public partial class ControlCenter : Window {
     Click(PeerPrev, () => core.Media("prev")); Click(PeerPlay, () => core.Media("play")); Click(PeerNext, () => core.Media("next"));
     Click(MePlay, () => core.MediaHere("play")); Click(MeNext, () => core.MediaHere("next"));
     Vol.ValueChanged += (s, e) => { if (!refreshing) core.Do(() => core.SetVolume((int)Vol.Value)); };
+    Bright.ValueChanged += (s, e) => Look("bright", Bright, BrightPct); Speak.ValueChanged += (s, e) => Look("volume", Speak, SpeakPct);
     Quick(QStay, () => core.SetStay(!core.S.Stay));
     Quick(QMon, () => core.SetMonitor(!core.C.Monitor));
     Quick(QSound, () => core.SetAudio(Ps.Eq(core.C.Audio, "follow") ? "both" : Ps.Eq(core.C.Audio, "both") ? "off" : "follow"));
@@ -40,6 +41,7 @@ public partial class ControlCenter : Window {
     Click(Go, () => { Shut(); core.GoToPeer(); });
     Click(Open, () => { Shut(); openWindow(); });
   }
+  void Look(string key, Slider s, TextBlock pct) { if (refreshing) return; int v = (int)Math.Round(s.Value); pct.Text = v + "%"; core.Do(() => core.SetLook(key, v)); }
   void Click(Button b, Action a) { b.Click += (s, e) => core.Do(a); }
   void Quick(System.Windows.Controls.Primitives.ToggleButton b, Action a) {
     void Act(object s, RoutedEventArgs e) { if (refreshing) return; core.Do(a); Refresh(); }   // Refresh sets it to how it really stands
@@ -81,6 +83,10 @@ public partial class ControlCenter : Window {
     var m = S.MyNow; ShowIf(MeCard, m?.Any == true);
     if (m?.Any == true) { MeTitle.Text = m.Title; MeTitle.ToolTip = m.Title; MePc.Text = "This PC" + (m.Artist != "" ? "  \u00B7  " + m.Artist : ""); Keys(MePlay, m, "on this PC"); var a = Player.Art ?? S.MyArt; Cover(MeCover, MeNote, a?.Id == m.Art ? a : null); }
 
+    bool br = core.LookNow.TryGetValue("bright", out int bv), sp = core.LookNow.TryGetValue("volume", out int sv);
+    ShowIf(LookCard, br || sp); ShowIf(BrightRow, br); ShowIf(SpeakRow, sp); SpeakRow.Margin = new Thickness(0, br ? 6 : 0, 0, 0);
+    if (br && !Bright.IsMouseCaptureWithin) { Bright.Value = bv; BrightPct.Text = bv + "%"; } if (sp && !Speak.IsMouseCaptureWithin) { Speak.Value = sv; SpeakPct.Text = sv + "%"; }
+
     Set(QStay, S.Stay || S.PeerStay, S.Stay || S.PeerStay ? "It doesn't cross" : "It can cross"); QStay.IsEnabled = core.CanStay;
     Set(QMon, C.Monitor, C.Monitor ? "Follows the mouse" : "Stays");
     Set(QSound, !Ps.Eq(C.Audio, "off"), Ps.Eq(C.Audio, "both") ? "Hear both" : Ps.Eq(C.Audio, "off") ? "Off" : "Follows the mouse");
@@ -114,7 +120,7 @@ public partial class ControlCenter : Window {
       return new Player.Cover { Id = id, Jpeg = Player.Small(ms.ToArray()) };
     }
     var S = core.S; S.PeerCx.AddRange(new[] { "media", "now", "alert" }); S.PeerArt = Pic("a", "#B4532A", "#2B2350"); S.MyArt = Pic("b", "#2F6F62", "#101E2B");
-    S.PeerNow = new NowPlaying { Title = "Late Train Home", Artist = "The Paper Lanterns", Playing = true, Art = "a" }; S.MyNow = new NowPlaying { Title = "Design review, part 2", Artist = "Studio Notes", Art = "b" }; S.Link.Sender = true;
+    S.PeerNow = new NowPlaying { Title = "Late Train Home", Artist = "The Paper Lanterns", Playing = true, Art = "a" }; S.MyNow = new NowPlaying { Title = "Design review, part 2", Artist = "Studio Notes", Art = "b" }; S.Link.Sender = true; core.LookNow["bright"] = 65; core.LookNow["volume"] = 30;
   }
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
   [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int i);

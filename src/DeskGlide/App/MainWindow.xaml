@@ -118,7 +118,7 @@
         <StackPanel x:Name="PMon">
           <Border Style="{StaticResource Head}"><DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
-              <Button x:Name="TestMon" Content="Test" Margin="0,0,8,0" ToolTip="Ask the monitor which input it shows. Nothing is switched."/>
+              <Button x:Name="TestMon" Content="Check my monitor" Margin="0,0,8,0" ToolTip="Ask the monitor what it can do. Nothing is switched."/>
               <Button x:Name="SwitchNow" Style="{StaticResource Primary}" Content="Switch monitor now"/></StackPanel>
             <StackPanel><TextBlock Style="{StaticResource Title}" Text="Monitor"/><TextBlock x:Name="MonWhy" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="0,4,0,0"/></StackPanel></DockPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
@@ -128,6 +128,16 @@
             <StackPanel x:Name="MonList"/>
           </StackPanel></Border>
           <TextBlock x:Name="MonMsg" Style="{StaticResource Sub}" Margin="2,-10,0,20"/>
+          <!-- the result of Check my monitor -->
+          <StackPanel x:Name="CheckBox1">
+            <TextBlock Style="{StaticResource H}" Text="What your monitor can do"/>
+            <Border Style="{StaticResource CardBox}" Padding="22,16"><StackPanel>
+              <StackPanel x:Name="CheckList" AutomationProperties.LiveSetting="Polite"/>
+              <WrapPanel x:Name="CheckKeys" Margin="0,14,0,0">
+                <Button x:Name="TrySwitch" Style="{StaticResource Primary}" Content="Try a switch" Margin="0,0,8,0"/>
+                <Button x:Name="CopyCheck" Content="Copy the result" Margin="0,0,8,0"/>
+                <Button x:Name="OpenMons" Content="Tested monitors"/></WrapPanel>
+              <TextBlock x:Name="TryWhy" Style="{StaticResource Sub}" Margin="0,10,0,0"/></StackPanel></Border></StackPanel>
         </StackPanel>
 
         <StackPanel x:Name="PSound">
@@ -234,6 +244,9 @@
             <Border Style="{StaticResource Row}"><CheckBox x:Name="WakeToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Wake the other PC when it sleeps"><StackPanel>
               <TextBlock Text="Wake the other PC when it sleeps"/>
               <TextBlock Style="{StaticResource Sub}" Text="When the mouse hits its edge, or you press its hotkey or Switch monitor now. It needs Wake-on-LAN turned on in its BIOS and network adapter."/></StackPanel></CheckBox></Border>
+            <Border Style="{StaticResource Row}"><CheckBox x:Name="AwakeToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Keep this PC awake while you use the other one"><StackPanel>
+              <TextBlock Text="Keep this PC awake while you use the other one"/>
+              <TextBlock Style="{StaticResource Sub}" Text="So its sound, alerts and connection stay. Its screen still turns off and locks as usual, and on battery it sleeps as set in Windows."/></StackPanel></CheckBox></Border>
             <Border Style="{StaticResource Row}"><CheckBox x:Name="AlertToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Alerts from the PC you can't see"><StackPanel>
               <TextBlock Text="Alerts from the PC you can't see"/>
               <TextBlock Style="{StaticResource Sub}" Text="When an app there shows a notification or flashes in the taskbar, you see its name here. Never what it says. Click the alert to go there."/></StackPanel></CheckBox></Border>
