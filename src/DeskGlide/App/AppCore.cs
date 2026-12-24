@@ -101,7 +101,7 @@ public partial class AppCore {
     Dg.StartAudio(O.AudioPort);
     if (O.Shot == null) Microsoft.Win32.SystemEvents.PowerModeChanged += Sleeping;
     S.MsgWin = new MsgWin(); if (O.Shot == null) ApplyHotkeys();
-    S.MsgWin.ListenClipboard(); Files.Key = S.Key; Files.LogProvider = LogForPeer; Files.Serve(O.Port + 1);   // files: TCP on the control port + 1
+    S.MsgWin.ListenClipboard(); Files.Key = S.Key; Files.LogProvider = LogForPeer; Files.ArtProvider = id => { var a = Player.Art; return a != null && a.Id == id ? a.Jpeg : null; }; Files.Serve(O.Port + 1);   // files: TCP on the control port + 1
     if (C.Peer == "") C.Key = "";   // a pairing that wasn't finished before the restart: its code is gone from the screen, start over
     if (C.Key != "") S.Key = Convert.FromBase64String(C.Key);
     if (C.AdminKey != "") S.AdminKey = Convert.FromBase64String(C.AdminKey);
@@ -159,6 +159,7 @@ public partial class AppCore {
     if (hk == 3) { MsgWin.Pressed = 0; if (S.Link != null) S.Link.Panic(); else if (Rules.SvcOn(S.Svc)) SvcPipe.Call(SvcPipe.Name, "panic", 500, true); }   // the panic key while this PC has the keyboard and mouse
     else if (hk == 4) { MsgWin.Pressed = 0; SetStay(!S.Stay); }
     else if (hk == 5) { MsgWin.Pressed = 0; Media("play"); }
+    else if (hk == 6) { MsgWin.Pressed = 0; TogglePanel(); }
     else if (hk != 0) { MsgWin.Pressed = 0; ShowPc(hk == 1 ? "peer" : "me"); }
     if (MsgWin.ClipChanged) CheckClipboard(); else OfferCopied();
     if (S.N++ % 5 != 0) return;   // the rest twice a second
@@ -180,7 +181,7 @@ public partial class AppCore {
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();
     CheckSwitch();
-    if (O.Shot == null) PollAlerts(now, online);
+    if (O.Shot == null) { PollAlerts(now, online); TickMedia(now); }
     if (S.VolAt != null && (now - S.VolAt.Value).TotalMilliseconds >= 400) { S.VolAt = null; Changed(); }   // slider: sync when it stops moving
 
     if ((now - S.MonAt).TotalSeconds >= 30) { S.MonAt = now; RefreshMonitors(); }
@@ -274,6 +275,7 @@ public partial class AppCore {
 
 // Command line options (DeskGlide.ps1's parameters). Any of -Name, --name or --na-me works: dashes and case are ignored.
 public class AppOptions {
+  public bool Panel;                                                // open the control center at the start
   public bool Console, ShowWindow, Tray, DryRun, NoInject, NoBroadcast;   // DryRun: never send a DDC command; NoInject: Link logs instead of injecting
   public bool Silent;                                               // --install / --uninstall without messages (the Microsoft Store runs it so)
   public bool NoDesktop, RemoveSettings;                            // --install without the Desktop shortcut; --uninstall with the settings

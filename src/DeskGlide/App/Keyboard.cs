@@ -63,7 +63,7 @@ public partial class AppCore {
   void ApplyHotkeys() {   // (re)registers the hotkeys; says which ones another program already has
     if (S.MsgWin == null) return;
     var bad = new List<string>();
-    foreach (var (id, text) in new[] { (1, C.HotkeyPeer), (2, C.HotkeyMe), (3, C.PanicKey), (4, C.HotkeyStay), (5, C.HotkeyMedia) }) {
+    foreach (var (id, text) in new[] { (1, C.HotkeyPeer), (2, C.HotkeyMe), (3, C.PanicKey), (4, C.HotkeyStay), (5, C.HotkeyMedia), (6, C.HotkeyPanel) }) {
       var k = Rules.ParseHotkey(text);
       if (k == null) { S.MsgWin.SetHotkey(id, 0, 0); continue; }
       uint vk = k.Vk == 0x13 && (k.Mods & 2) != 0 ? 3 : k.Vk;   // Ctrl+Pause arrives as Break
@@ -78,6 +78,7 @@ public partial class AppCore {
   public void SetPanicKey(string text) { SetHotkeyText(text, () => C.PanicKey, v => C.PanicKey = v); }         // release a stuck keyboard and mouse
   public void SetHotkeyStay(string text) { SetHotkeyText(text, () => C.HotkeyStay, v => C.HotkeyStay = v); }      // keep the mouse on this PC
   public void SetHotkeyMedia(string text) { SetHotkeyText(text, () => C.HotkeyMedia, v => C.HotkeyMedia = v); }   // play or pause the other PC
+  public void SetHotkeyPanel(string text) { SetHotkeyText(text, () => C.HotkeyPanel, v => C.HotkeyPanel = v); }   // the control center
   void SetHotkeyText(string text, Func<string> get, Action<string> set) {
     var k = Rules.ParseHotkey(text);
     if (k == null) { S.HkErr = "\"" + text + "\" isn't a hotkey DeskGlide understands. Use Ctrl, Alt, Shift or Win with an arrow, a letter, a digit, F1-F24 or Pause, like Ctrl+Alt+Right."; return; }

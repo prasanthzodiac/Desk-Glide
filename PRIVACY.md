@@ -19,6 +19,7 @@ Only after you paired them with a code, and only to that PC:
 | Files you copy or drag across | when the mouse goes to the other PC |
 | Names, number and size of the files you copy, and that you copied text or a picture | as soon as you copy |
 | The name of an app that shows a notification or flashes in the taskbar, never what the notification says | while the mouse is on the other PC, unless you turn **Alerts from the PC you can't see** off |
+| Title, artist, cover picture and playing state of what plays | only while the control center is open on the other PC |
 | PC names, network and MAC addresses, monitor names and inputs, DeskGlide's settings and version | all the time DeskGlide runs, so the two find each other and stay the same |
 | DeskGlide's log, the one from its previous start, the admin control service's log and the settings without the keys | when you click **Get log** on the other PC |
 
@@ -26,7 +27,7 @@ The switch **Copy and paste between the PCs** turns all copying off. Most settin
 
 Keyboard, mouse, sound, microphone, text, pictures and files are encrypted (AES-256) with a key made from your pairing code.
 
-The messages in which the PCs find each other (the last four kinds in the table, without the log) are broadcast on every network the PC is connected to, from the moment a pairing code is shown or typed. They are signed, and encrypted once both PCs run DeskGlide 6. Before that, and for the first messages while pairing, others on the network could read them. So could they see the short messages that wake a sleeping PC (Wake-on-LAN, on unless you turn it off), which hold its MAC address. Use DeskGlide on networks you trust.
+The messages in which the PCs find each other (the last five kinds in the table, without the log and the cover picture) are broadcast on every network the PC is connected to, from the moment a pairing code is shown or typed. They are signed, and encrypted once both PCs run DeskGlide 6. Before that, and for the first messages while pairing, others on the network could read them. So could they see the short messages that wake a sleeping PC (Wake-on-LAN, on unless you turn it off), which hold its MAC address. Use DeskGlide on networks you trust.
 
 ## What DeskGlide does on each PC
 
@@ -37,7 +38,7 @@ It watches the clipboard and the mouse, and while the mouse is on the other PC a
 On your PCs only:
 
 - **Settings**, with the names and addresses of your PCs. The pairing keys in them are encrypted for your Windows account; the rest is not.
-- **Logs** of what DeskGlide did: times, PC names, addresses, monitor names and the names of copied files. No keys you typed, nothing you copied and not which apps sent alerts. Logs you got from the other PC are kept in `peer-logs`.
+- **Logs** of what DeskGlide did: times, PC names, addresses, monitor names and the names of copied files. No keys you typed, nothing you copied and not which apps sent alerts or what played. Logs you got from the other PC are kept in `peer-logs`.
 - **Files you got from the other PC**, in `Downloads\DeskGlide`. A transfer that was cut off leaves a `.partial-` folder there, until it is finished or a later transfer clears it away.
 - **Admin control**, if you set it up: its key, settings and log in `C:\ProgramData\DeskGlide\service`. They go when you remove it.
 

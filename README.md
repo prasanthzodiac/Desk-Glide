@@ -41,7 +41,7 @@
 - **Monitor follows the mouse,** on every DDC/CI monitor you choose, each with its own input per PC. DeskGlide learns the inputs itself and checks that the monitor really switched.
 - **Hotkeys:** Ctrl+Alt+Right shows the other PC, Ctrl+Alt+Left this one, without moving the mouse (configurable).
 - **Alerts from the PC you can't see:** when an app on the hidden PC shows a notification or flashes in the taskbar, its name pops up where you are. Click it and the mouse, keyboard and screen go there. Only the app's name is sent, never what the notification says.
-- **Play, pause and skip on the other PC** with Ctrl+Alt+Up, the buttons on the Sound page or the tray menu, without going there.
+- **Control center:** click the icon by the clock. It shows what plays on both PCs with cover, title and artist, with previous, play or pause, next and the volume, and switches for the mouse, monitor, sound, microphone and alerts. **Ctrl+Alt+Up** plays or pauses the other PC from anywhere.
 - **Keep the mouse on one PC:** Ctrl+Alt+Down stops it crossing the edge until you press it again.
 - **Sound:** hear the PC that has the mouse, or both at once, in the headphones on either PC. While you listen to the other PC, the headphones PC mutes its own apps.
 - **Microphone:** your headset microphone works in apps on the other PC too (with VB-Cable there), all the time or only while the mouse is there.
@@ -133,7 +133,7 @@ The window has a list of pages on the left. Each page starts with what is happen
 | **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it stands on your desk, or pick Left / Right / Above / Below; the mouse crosses anywhere along that edge. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
 | **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, keeping the mouse on one PC, locking both PCs together, and admin control. |
 | **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
-| **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, play, pause and skip there, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
+| **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, the control center, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
 | **Copy files** | On or off, what was copied where, progress, the largest copy, and **Open received files** (`Downloads\DeskGlide`). |
 | **Pairing** | Show or type a code; Unpair. |
 | **Settings** | Start with Windows, Pause, waking the other PC, alerts from it, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
@@ -171,6 +171,7 @@ Copy files or folders in Explorer, move the mouse to the other PC, press **Ctrl+
 
 **Ctrl+Alt+Right** shows the other PC and **Ctrl+Alt+Left** this one: the monitor and sound switch, the mouse stays where it is (handy to watch the other PC while you keep typing here). 
 
+- **Ctrl+Alt+D** opens the control center.
 - **Ctrl+Alt+Up** plays or pauses the PC you don't see, whichever that is.
 - **Ctrl+Alt+Down** keeps the mouse on the PC it is on, for example while you play or draw near the edge. Press it again to let the mouse cross. The panic key ends it too, and so does restarting DeskGlide. If the PCs lose their connection, the mouse comes back as always.
 
@@ -196,6 +197,7 @@ DeskGlide finds the other PC with a network broadcast. Where broadcast doesn't r
 | Monitor follows mouse | Switch the monitor when the mouse moves to the other PC |
 | Sound | Follow mouse / Hear both / Off |
 | Headphones are plugged into | This PC or the other one |
+| Control center | What plays on both PCs, volume and quick switches (or click the icon) |
 | Play or pause the other PC | Its music or video, without going there |
 | Keep the mouse on this PC | The mouse doesn't cross the edge until you uncheck it |
 | Pause | Stop switching and sound until you uncheck it |

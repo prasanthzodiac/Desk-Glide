@@ -104,7 +104,7 @@ public partial class MainWindow : Window {
     Toggle(WakeToggle, core.SetWake);
     Toggle(AlertToggle, core.SetAlerts);
     Toggle(StayToggle, core.SetStay);
-    Click(MediaPrev, () => core.Media("prev")); Click(MediaPlay, () => core.Media("play")); Click(MediaNext, () => core.Media("next"));
+    Click(OpenCenter, core.TogglePanel);
     Toggle(HpAutoToggle, core.SetHpAuto);
     Toggle(StartupToggle, core.SetStartup);
     Toggle(WizStartup, core.SetStartup);
@@ -137,6 +137,7 @@ public partial class MainWindow : Window {
     Commit(HkPeer, core.SetHotkeyPeer); OnEnter(HkPeer, core.SetHotkeyPeer);
     Commit(HkMe, core.SetHotkeyMe); OnEnter(HkMe, core.SetHotkeyMe);
     Commit(HkStay, core.SetHotkeyStay); OnEnter(HkStay, core.SetHotkeyStay);
+    Commit(HkPanel, core.SetHotkeyPanel); OnEnter(HkPanel, core.SetHotkeyPanel);
     Commit(HkMedia, core.SetHotkeyMedia); OnEnter(HkMedia, core.SetHotkeyMedia);
     Commit(PanicKey, core.SetPanicKey); OnEnter(PanicKey, core.SetPanicKey);
     Click(OpenLog, core.OpenLog);
@@ -427,11 +428,10 @@ public partial class MainWindow : Window {
     StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake; AlertToggle.IsChecked = C.Alerts;
     StayToggle.IsChecked = S.Stay || S.PeerStay; StayToggle.IsEnabled = core.CanStay;
     StayWhy.Text = core.CanStay || !paired || C.KmHost == "" || Ps.Eq(C.KmHost, core.Name) ? "It doesn't cross the edge until you turn this off. " + C.HotkeyStay + " does the same, on either PC." : "Turn this on at " + C.KmHost + ", or press its key: its keyboard and mouse are the shared ones.";
-    MediaPrev.IsEnabled = MediaPlay.IsEnabled = MediaNext.IsEnabled = core.CanMedia; MediaLabel.Text = "What plays on " + peer;
-    MediaWhy.Text = core.PeerOnline && !core.CanMedia ? peer + " needs this DeskGlide version for these buttons. Update it there." : C.HotkeyMedia + " plays or pauses it, too.";
+    CenterWhy.Text = "What plays on both PCs, its buttons and volume, and quick switches. Click DeskGlide's icon by the clock, or press " + C.HotkeyPanel + "."; OpenCenter.IsEnabled = paired;
     SetWhy.Text = C.Paused ? "DeskGlide is paused: no switching and no sound." : startup ? "DeskGlide is running, and starts with Windows." : "DeskGlide is running. It doesn't start with Windows.";
     HkMsg.Text = S.HkErr; ShowIf(HkMsg, S.HkErr != "");
-    Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe); Put(HkStay, C.HotkeyStay); Put(HkMedia, C.HotkeyMedia);
+    Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe); Put(HkStay, C.HotkeyStay); Put(HkMedia, C.HotkeyMedia); Put(HkPanel, C.HotkeyPanel);
     Put(FileLimit, C.FileLimitMB.ToString()); Put(PanicKey, C.PanicKey);
     ShowIf(LogRow, !C.Link);   // only needed while another app shares the keyboard and mouse
     RoleText.Text = S.Server ? "This PC has its keyboard and mouse. Log: " + S.Log
@@ -548,7 +548,7 @@ public partial class MainWindow : Window {
     if (Main.IsVisible) Height += Scroller.ScrollableHeight;   // the whole page
     Picture(this, theme == "dark", path, scale);
   }
-  internal static void Picture(Window win, bool dark, string path, int scale) {
+  internal static void Picture(Window win, bool dark, string path, int scale, int bar = 32) {   // bar: the title bar drawn above it, 0 = none
     var root = (Panel)win.Content; root.Background = win.Background;
     win.UpdateLayout();
     int w = (int)root.ActualWidth, h = (int)root.ActualHeight;
@@ -556,12 +556,12 @@ public partial class MainWindow : Window {
     var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
     using var ms = new MemoryStream(); enc.Save(ms);
     using var body = System.Drawing.Image.FromStream(ms);
-    const int bar = 32;
     using var bmp = new Bitmap(w * scale, (h + bar) * scale);
     using (var g = Graphics.FromImage(bmp)) {
       g.ScaleTransform(scale, scale);
       g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; g.SmoothingMode = SmoothingMode.AntiAlias;
       g.Clear(ColorTranslator.FromHtml((dark ? Dark : Light)["Bg"])); g.DrawImage(body, 0, bar, w, h);
+      if (bar == 0) { bmp.Save(path, ImageFormat.Png); return; }
       using (var br = Dg.Brand()) using (var ic = System.Drawing.Image.FromStream(br)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(ic, 10, 8, 16, 16); }
       using var fb = new SolidBrush(ColorTranslator.FromHtml((dark ? Dark : Light)["Fg"]));
       using var font = new Font("Segoe UI", 9); using var glyphs = new Font("Segoe Fluent Icons", 7.5f);

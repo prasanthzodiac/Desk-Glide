@@ -38,23 +38,46 @@ public static partial class SelfTest {
     Check(MediaCmd.From(JsonNode.Parse("{\"t\":5,\"c\":\"shutdown\"}")) == null, "media key: anything else is refused");
     st.Stay = true; Check(Ps.Bool(Msg()["sy"]), "mouse kept on one PC: in the state message");
 
+    // what plays, for the control center: only while the other PC has it open
+    Check(Rules.Caps.Contains("now") && Msg()["np"] == null && !Ps.Bool(Msg()["wp"]), "now playing: announced in cx, nothing sent unasked");
+    st.MyNow = new NowPlaying { Title = "Song", Artist = "Band", Playing = true, Art = "0123456789abcdef" }; Check(Msg()["np"] == null, "now playing: not sent while nobody looks");
+    st.PeerWants = DateTime.UtcNow.AddSeconds(5); var np = NowPlaying.From(Msg()["np"]); Check(np != null && np.Same(st.MyNow), "now playing: round trip");
+    st.PeerWants = DateTime.UtcNow.AddSeconds(-1); Check(Msg()["np"] == null, "now playing: stops when the other PC closes it"); st.Panel = true; Check(Ps.Bool(Msg()["wp"]), "now playing: asked for while open here");
+    np = NowPlaying.From(JsonNode.Parse("{\"t\":\"a\\nb\\u202e\",\"a\":\"" + new string('y', 900) + "\",\"i\":\"../../x\"}"));
+    Check(np.Title == "a b" && np.Artist.Length <= 63 && np.Art == "" && !np.Playing && NowPlaying.From(null) == null && !NowPlaying.From(JsonNode.Parse("{}")).Any, "now playing: cleaned, cut, odd cover ids dropped");
+    Check(Rules.Line(new string('x', 99) + "\ud83c\udfb5 more", 100).IndexOf('\ud83c') < 0, "now playing: an emoji isn't cut in half");
+    st.MyNow = new NowPlaying { Title = new string('\u0ba4', 100), Artist = new string('\u0ba4', 60) }; st.PeerWants = DateTime.UtcNow.AddSeconds(5);
+    Check(Encoding.UTF8.GetByteCount(Rules.StateJson(cf, st, "PC-A")) < 8000, "now playing: the state message stays small"); st.MyNow = null;
+
     // waking a PC that never answers: told at the first try and once more at the fourth, not every time
     var told = Enumerable.Range(0, 20).Select(i => Wol.Tell(i, "PC-B")).ToList();
     Check(told[0].StartsWith("Waking PC-B") && told[3].StartsWith("PC-B didn't wake up after 3 tries") && told.Count(x => x != "") == 2, "wake: a PC that doesn't answer is announced twice, not every time");
 
     // the hotkeys
-    var keys = new[] { cf.HotkeyPeer, cf.HotkeyMe, cf.PanicKey, cf.HotkeyStay, cf.HotkeyMedia };
+    var keys = new[] { cf.HotkeyPeer, cf.HotkeyMe, cf.PanicKey, cf.HotkeyStay, cf.HotkeyMedia, cf.HotkeyPanel };
     Check(keys.All(k => Rules.ParseHotkey(k)?.Text == k) && keys.Distinct().Count() == keys.Length, "hotkeys: all valid, none twice");
 
     // taskbar flashes reach the hidden window; other shell messages don't count
-    int flashed = -1; string scan = null;
+    int flashed = -1; string scan = null, center = null;
     var th = new Thread(() => {
       var f = new FlashWin(); foreach (int code in new[] { 6, 1, 4, 0x8004, 0x8006 }) SendMessageW(f.Handle, FlashWin.Msg, code, 123);
       flashed = f.Flashed.Count(h => h == 123); f.DestroyHandle();
       try { Toasts.Showing(); scan = "ok"; } catch (Exception e) { scan = e.Message; }
+      try {   // the control center: with music, with nothing, offline, and with a cover that isn't a picture
+        string dir = Path.Combine(Tmp, "center"); Directory.CreateDirectory(dir);
+        var core = new AppCore(new AppOptions { ConfigDir = dir, Name = "PC-A", Shot = "none" }, null) { C = new Config { Peer = "PC-B", Link = true, KmHost = "PC-A", Hp = "PC-A" } }; core.S.Key = new byte[32]; core.Demo("me");
+        var w = new ControlCenter(core, () => { }, true); w.Show(); string Text(string n) { return ((System.Windows.Controls.TextBlock)w.FindName(n)).Text; }
+        w.Refresh(); var said = new List<string> { Text("PeerTitle") }; w.Demo(); w.Refresh(); said.Add(Text("PeerTitle") + ((System.Windows.UIElement)w.FindName("PeerNote")).Visibility);
+        bool mon = core.C.Monitor; ((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer((System.Windows.Controls.Primitives.ToggleButton)w.FindName("QMon"))).Toggle();
+        if (core.C.Monitor == mon) said.Add("a screen reader can't switch a tile");
+        core.S.PeerNow = new NowPlaying(); core.S.MyNow = null; w.Refresh(); said.Add(Text("PeerTitle") + ((System.Windows.UIElement)w.FindName("MeCard")).Visibility);
+        core.S.PeerNow = new NowPlaying { Title = "X", Art = "bad" }; core.S.PeerArt = new Player.Cover { Id = "bad", Jpeg = new byte[50] }; w.Refresh(); said.Add(Text("PeerTitle") + ((System.Windows.UIElement)w.FindName("PeerNote")).Visibility);
+        core.S.PeerSeen = DateTime.MinValue; w.Refresh(); said.Add(Text("PeerTitle")); center = string.Join("|", said);
+      } catch (Exception e) { center = e.ToString(); }
     });
     th.SetApartmentState(ApartmentState.STA); th.Start(); Check(th.Join(20000), "alert: the look at the notifications ends");
     Check(flashed == 1, "alert: a flashing taskbar button is seen, once (" + flashed + ")"); Check(scan == "ok", "alert: notifications can be looked at: " + scan);
+    Check(center == "Update DeskGlide there|Late Train HomeHidden|Nothing playingCollapsed|XVisible|Not connected", "control center: " + center);
   }
 
   // In the loopback test: A has the keyboard and mouse, its pointer a little left of the edge toward B

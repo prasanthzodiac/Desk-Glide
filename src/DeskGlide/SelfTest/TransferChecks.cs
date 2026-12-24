@@ -114,6 +114,13 @@ public static partial class SelfTest {
     tk = Files.NewTicket(); Files.Reverse("127.0.0.1", fport, tk);
     Check(Err(() => Clip.Get("127.0.0.1", closed, pk, "log:", tk, out lk)) == "ok", "log: the other PC connects out when it can't be reached");
     Files.LogProvider = null;
+    // the cover of what plays here, for the other PC's control center
+    byte[] pic = Seq(1, 200); Check(Err(() => Clip.Get("127.0.0.1", fport, pk, "art:abc", null, out lk)) == "gone", "cover: none here");
+    Files.ArtProvider = id => id == "abc" ? pic : null;
+    Check(Clip.Get("127.0.0.1", fport, pk, "art:abc", null, out lk).AsSpan().SequenceEqual(pic) && lk == "art", "cover: arrives whole");
+    Check(Err(() => Clip.Get("127.0.0.1", fport, pk, "art:other", null, out lk)) == "gone", "cover: only the one that plays");
+    Check(M(Err(() => Clip.Get("127.0.0.1", fport, k2, "art:abc", null, out lk)), "^the connection closed|not paired"), "cover: refused without the pairing key");
+    Files.ArtProvider = null;
   }
 
   // resumable transfers (DeskGlide 6, 'resume' in cx): a relay in front of the file server cuts the connection after some

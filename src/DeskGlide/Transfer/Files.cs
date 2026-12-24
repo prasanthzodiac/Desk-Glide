@@ -8,6 +8,7 @@ public static class Files {
   public static volatile string[] OfferPaths;
   public static volatile byte[] Key;            // the pairing key
   public static volatile string ServeError = "";
+  public static volatile Func<string, byte[]> ArtProvider;   // DeskGlide 6: the cover of what plays here, for the other PC's "art:<id>" request; null = "gone"
   public static volatile Func<byte[]> LogProvider;   // DeskGlide 6: this PC's log for the other PC's "log:" request; null = "gone", as 5.x answers
   // Total bytes of the files (folders walked), or -1 if over limit. ponytail: walks on the caller's thread, stops at the limit
   public static long Measure(string[] paths, long limit) { return Measure(paths, limit, out _); }
@@ -117,6 +118,11 @@ public static class Files {
     if (id == "log:") {   // DeskGlide 6 ('log' in cx): this PC's log, for "Get <this PC>'s log" on the other PC
       byte[] lg = null; try { lg = LogProvider?.Invoke(); } catch { }
       if (lg == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "log", lg, ref tx);
+      return;
+    }
+    if (id.StartsWith("art:")) {   // ('now' in cx) the cover, for the other PC's control center
+      byte[] a = null; try { a = ArtProvider?.Invoke(id.Substring(4)); } catch { }
+      if (a == null) Clip.Gone(s, k, ref tx); else Clip.Send(s, k, "art", a, ref tx);
       return;
     }
     try { ServeFiles(s, k, id, tx); } catch (Exception e) { ServeError = e.Message; throw; }

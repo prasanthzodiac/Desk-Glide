@@ -39,11 +39,13 @@ static class Program {
     if (Install.SamePath(Path.GetDirectoryName(Environment.ProcessPath), Install.AppDir(o.DataDir))) try { Install.Register(Environment.ProcessPath); Install.CleanUp(o.DataDir, AppContext.BaseDirectory); } catch { }   // Settings > Apps shows this version
     using var quitEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Install.QuitName(o.Port));
     var core = new AppCore(o, showEvt) { QuitEvt = quitEvt };
-    Tray tray = null; MainWindow win = null;
+    Tray tray = null; MainWindow win = null; ControlCenter center = null;
     void ShowWin() { win ??= new MainWindow(core, tray != null); win.ShowWindow(); }   // made the first time it is shown
+    void ShowCenter() { if (core.Waiting || !core.Paired) { ShowWin(); return; } (center ??= new ControlCenter(core, ShowWin)).Toggle(); }   // nothing to control yet: the setup guide
     try {
-      if (!o.Console) tray = new Tray(core, ShowWin);   // --console: output to the console instead
-      core.Updated += () => { tray?.Refresh(); win?.Refresh(); };
+      if (!o.Console) tray = new Tray(core, ShowWin, ShowCenter);   // --console: output to the console instead
+      core.Updated += () => { tray?.Refresh(); win?.Refresh(); center?.Refresh(); };
+      core.PanelRequested += ShowCenter;
       core.ShowRequested += ShowWin;
       core.ExitRequested += System.Windows.Forms.Application.Exit;
       core.Start();
@@ -51,6 +53,7 @@ static class Program {
       timer.Tick += (s, e) => core.Tick();
       timer.Start();
       if (o.ShowWindow || (!o.Console && ((core.NeedsSetup && core.S.Key == null) || (Install.Packaged && !o.Tray)))) ShowWin();   // first run: the setup guide. From the Store: opened from the Start menu (its startup task says --tray)
+      if (o.Panel) ShowCenter();
       System.Windows.Forms.Application.Run();   // message loop: the timer, hotkeys and clipboard changes (MsgWin)
       return 0;
     } catch (Exception e) {
@@ -90,6 +93,11 @@ static class Program {
       core.RefreshMonitors();   // lists them only, no DDC/CI
       core.C.Agreed = o.Page == "2" ? 0 : AppCore.Policy;   // else every picture is of the page that asks
       if (o.Demo != null) core.Demo(o.Demo);
+      if (o.Page == "center") {   // the control center
+        var cc = new ControlCenter(core, () => { }, true); if (o.Demo != null) cc.Demo(); cc.Show(); cc.Refresh();
+        cc.Dispatcher.BeginInvoke(() => { MainWindow.Picture(cc, cc.Dark, png, Math.Clamp(o.Scale, 1, 4), 0); System.Windows.Forms.Application.Exit(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        System.Windows.Forms.Application.Run(); return File.Exists(png) ? 0 : 1;
+      }
       var win = new MainWindow(core, false, true);
       win.ShowWindow();
       if (o.Page != null) win.ShowPage(o.Page);

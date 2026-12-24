@@ -70,7 +70,7 @@ Center the two are different kinds of product, each with its own reserved name.
 > - Hear both PCs in one pair of headphones
 > - Copy text, pictures and files on one PC, paste on the other
 > - See when an app on the PC you can't see wants you, by its name only
-> - Play or pause what runs on the other PC
+> - A control center for both PCs: what plays, play and pause, volume and quick switches
 > - Pair once with a code; keyboard, mouse, sound and files are encrypted
 > - No account, no cloud, no ads. DeskGlide collects nothing
 >

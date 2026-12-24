@@ -39,6 +39,7 @@ public class AppState {
   public SvcStatus Svc; public byte[] AdminKey; public AdminPending AdminPend; public bool AdminWant; public DateTime? AdminUntil;
   public AppAlert AlertOut; public MediaCmd MediaOut; public long AlertSeen, MediaSeen; public bool Stay, PeerStay;   // sent to the other PC; the newest taken from it; the mouse is kept on one PC (Alerts.cs)
   public Dictionary<string, DateTime> AlertedAt = new(StringComparer.OrdinalIgnoreCase);
+  public bool Panel; public DateTime PeerWants = DateTime.MinValue; public NowPlaying MyNow, PeerNow; internal Player.Cover PeerArt, MyArt;   // the control center is open here; the other PC's is until; what plays (null = not known yet)
   public int WakeTries;                               // woken by itself since it was last heard from
   public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc; public int DdcMiss;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
 }

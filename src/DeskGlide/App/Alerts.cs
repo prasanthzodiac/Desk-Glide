@@ -116,13 +116,14 @@ public partial class AppCore {
     var a = AppAlert.From(m["al"]);
     if (a != null && a.T > S.AlertSeen) { S.AlertSeen = a.T; if (C.Alerts && S.Active == "me") { Say("Alert from " + from + "."); Alerted?.Invoke(a.App, from); } }
     var k = MediaCmd.From(m["mk"]);
-    if (k != null && k.T > S.MediaSeen) { S.MediaSeen = k.T; PressMedia(Rules.MediaVk(k.C)); }
+    if (k != null && k.T > S.MediaSeen) { S.MediaSeen = k.T; MediaHere(k.C); }
+    if (Ps.Bool(m["wp"])) { if (S.PeerWants < DateTime.UtcNow) readAt = DateTime.MinValue; S.PeerWants = DateTime.UtcNow.AddSeconds(5); } else S.PeerWants = DateTime.MinValue;   // it says so every 2 s
+    if (S.Panel && NowPlaying.From(m["np"]) is { } np) S.PeerNow = np;
     bool stay = Ps.Bool(m["sy"]);
     if (stay != S.PeerStay) { S.PeerStay = stay; if (S.Active == "me") Say(stay ? "The mouse stays on this PC. Press the same keys again to let it cross." : "The mouse can cross again.", "info"); }
   }
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
   void PressMedia(int vk) {
-    if (Link.NoInject) { Say("Would press media key " + vk.ToString("X2") + "."); return; }
     keybd_event((byte)vk, 0, 1, (IntPtr)Link.OwnTag); keybd_event((byte)vk, 0, 3, (IntPtr)Link.OwnTag);   // tagged: Link's hooks let it through
   }
 

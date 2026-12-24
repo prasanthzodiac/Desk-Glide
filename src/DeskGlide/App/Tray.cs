@@ -10,12 +10,13 @@ sealed class Tray : IDisposable {
   readonly Icon[] icons;   // ponytail: 4 HICONs, made once, never freed
   readonly ToolStripMenuItem mon, follow, both, off, hpMe, hpPeer, pause, start, stay, media; Action clicked;
 
-  public Tray(AppCore core, Action show) {
+  public Tray(AppCore core, Action show, Action center) {
     this.core = core;
     int sz = SystemInformation.SmallIconSize.Width;
     icons = Enumerable.Range(0, 4).Select(i => { using var b = Dg.DrawIcon(sz, i); return Icon.FromHandle(b.GetHicon()); }).ToArray();
     var menu = new ContextMenuStrip();
     var open = Item(menu.Items, "Open DeskGlide", show); open.Font = new Font(open.Font, FontStyle.Bold);
+    Item(menu.Items, "Control center", center);
     menu.Items.Add(new ToolStripSeparator());
     mon = Item(menu.Items, "Monitor follows mouse", () => core.SetMonitor(!core.C.Monitor));
     var audio = Item(menu.Items, "Sound", null);
@@ -33,7 +34,8 @@ sealed class Tray : IDisposable {
     Item(menu.Items, "Quit", Application.Exit);
     menu.Opening += (s, e) => UpdateMenu();   // checkmarks as they are now, from either PC
     icon = new NotifyIcon { Icon = icons[3], Text = "DeskGlide", ContextMenuStrip = menu };
-    icon.MouseDoubleClick += (s, e) => show();
+    icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) core.Do(center); };
+    icon.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) show(); };   // the control center of the first click closes by itself
     clicked = show;
     icon.BalloonTipClicked += (s, e) => core.Do(clicked);   // what the newest balloon is about
     icon.Visible = true;

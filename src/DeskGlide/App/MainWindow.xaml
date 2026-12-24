@@ -154,11 +154,8 @@
                 <Slider x:Name="Vol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" AutomationProperties.LabeledBy="{Binding ElementName=VolLabel}"/></DockPanel>
               <TextBlock x:Name="VolLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="MediaPrev" Content="Previous"/>
-                <Button x:Name="MediaPlay" Content="Play or pause" Margin="8,0"/>
-                <Button x:Name="MediaNext" Content="Next"/></StackPanel>
-              <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock x:Name="MediaLabel" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="MediaWhy" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
+              <Button x:Name="OpenCenter" DockPanel.Dock="Right" Content="Open" VerticalAlignment="Center"/>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Control center"/><TextBlock x:Name="CenterWhy" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
           </StackPanel></Border>
           <TextBlock Style="{StaticResource H}" Text="Microphone"/>
           <TextBlock x:Name="MicWhy" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="2,-6,0,12"/>
@@ -248,6 +245,7 @@
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><DockPanel><TextBox x:Name="HkPeer" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: show the other PC"/><TextBlock Text="Show the other PC" VerticalAlignment="Center"/></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkMe" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: show this PC"/><StackPanel VerticalAlignment="Center" Margin="0,0,24,0"><TextBlock Text="Show this PC"/><TextBlock Style="{StaticResource Sub}" Text="The mouse stays where it is, for both."/></StackPanel></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkPanel" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: control center"/><TextBlock Text="Open the control center" VerticalAlignment="Center"/></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkMedia" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: play or pause the other PC"/><TextBlock Text="Play or pause the other PC" VerticalAlignment="Center"/></DockPanel></Border>
             <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkStay" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: keep the mouse on one PC"/><TextBlock Text="Keep the mouse on one PC" VerticalAlignment="Center"/></DockPanel></Border>
           </StackPanel></Border>
