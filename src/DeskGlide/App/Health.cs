@@ -38,6 +38,10 @@ public static partial class Rules {
     else if (svcOn) Row(K, kmHere ? "bad" : s.Svc["up"] == "1" ? "good" : "warn", kmHere ? "Admin control holds them: turn it off" : s.Svc["up"] == "1" ? "Connected (admin control)" : "Waiting for " + peer, ls);
     else if (online && s.PeerVer < 5) Row(K, "bad", "Update DeskGlide on " + peer, ls);
     else if (l != null && (Has(l.VersionMsg) || Has(l.InjectError))) Row(K, "bad", "Not working: see the Keyboard & mouse page", ls);
+    else if (up && (s.Stay || s.PeerStay)) {
+      var r = Row(K, "warn", "The mouse stays on " + ((s.Stay ? l.Active : !l.Controlled) ? peer : "this PC"), ls);
+      if (s.Stay) { r.Fix = "stay"; r.FixText = "Let the mouse cross"; }
+    }
     else if (up) Row(K, "good", l.Active ? "On " + peer : l.Controlled ? "In use from " + peer : "Connected", ls);
     else Row(K, "warn", l == null ? "Starting..." : "Waiting for " + peer, ls);
 

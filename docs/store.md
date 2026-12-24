@@ -69,6 +69,8 @@ Center the two are different kinds of product, each with its own reserved name.
 > - The monitor switches by itself; no hardware switch
 > - Hear both PCs in one pair of headphones
 > - Copy text, pictures and files on one PC, paste on the other
+> - See when an app on the PC you can't see wants you, by its name only
+> - Play or pause what runs on the other PC
 > - Pair once with a code; keyboard, mouse, sound and files are encrypted
 > - No account, no cloud, no ads. DeskGlide collects nothing
 >
@@ -82,6 +84,7 @@ Center the two are different kinds of product, each with its own reserved name.
 > 2. In step 4 of the setup guide pick the PC the keyboard and mouse are plugged into and choose "Right", then finish the guide.
 > 3. Move the mouse off the right edge of that PC's screen: it now controls the other PC. Move back across the edge, or press Ctrl+Alt+Pause.
 > 4. The monitor's input switches only on a monitor with DDC/CI that is connected to both PCs; everything else works without one.
+> Alerts: while the mouse is on PC 2, a notification on PC 1 shows its app's name on PC 2. DeskGlide reads only that name, through Windows' accessibility interface.
 > With one PC only, the setup guide and all settings pages can be opened. DeskGlide installs no driver and no service.
 > Optional and not included: the microphone feature works only if the user has a virtual audio cable installed.
 

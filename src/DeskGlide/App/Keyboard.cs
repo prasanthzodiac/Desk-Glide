@@ -5,7 +5,7 @@ namespace DeskGlide;
 public partial class AppCore {
   void PollLink() {
     bool on = C.Link && S.Key != null && C.Peer != "";
-    if (!on) { if (S.Link != null) { S.Link.Stop(); S.Link = null; S.LinkWant = null; Say("Keyboard and mouse sharing stopped."); } return; }
+    if (!on) { if (S.Link != null) { S.Link.Stop(); S.Link = null; S.LinkWant = null; S.Stay = false; Say("Keyboard and mouse sharing stopped."); } return; }
     var svc = S.Svc;
     if (Rules.SvcOn(svc)) {   // admin control: DeskGlide's service receives here (and holds the port), not this app
       if (S.Link != null) { S.Link.Stop(); S.Link = null; Say("Admin control is on: DeskGlide's service receives the keyboard and mouse on this PC."); }
@@ -29,6 +29,8 @@ public partial class AppCore {
     l.Speed = Math.Clamp(C.LinkSpeed, 25, 400); l.Game = C.Game; l.LockSync = C.LockSync; l.DualPath = C.DualPath;
     if (l.Up && l.Wireless && (DateTime.UtcNow - S.PsaveAt).TotalSeconds >= 300) { S.PsaveAt = DateTime.UtcNow; S.Psave = WifiPowerSave(); }
     var pk = Rules.ParseHotkey(C.PanicKey); l.PanicMods = pk != null ? (int)pk.Mods : 0; l.PanicVk = pk != null ? (int)pk.Vk : 0;
+    var sk = Rules.ParseHotkey(C.HotkeyStay); l.StayMods = sk != null ? (int)sk.Mods : 0; l.StayVk = sk != null ? (int)sk.Vk : 0;
+    FollowStay(l);
     if (l.EdgeBump) { l.EdgeBump = false; AutoWake(); }   // the pointer pushed at the edge toward the other PC while it was away
     while (l.Log.TryDequeue(out string msg)) Say("Link: " + msg);
     if (O.NoInject) while (l.Injected.TryDequeue(out string msg)) Say("Link would inject: " + System.Text.RegularExpressions.Regex.Replace(msg, @"^\d+\|", ""));
@@ -61,7 +63,7 @@ public partial class AppCore {
   void ApplyHotkeys() {   // (re)registers the hotkeys; says which ones another program already has
     if (S.MsgWin == null) return;
     var bad = new List<string>();
-    foreach (var (id, text) in new[] { (1, C.HotkeyPeer), (2, C.HotkeyMe), (3, C.PanicKey) }) {
+    foreach (var (id, text) in new[] { (1, C.HotkeyPeer), (2, C.HotkeyMe), (3, C.PanicKey), (4, C.HotkeyStay), (5, C.HotkeyMedia) }) {
       var k = Rules.ParseHotkey(text);
       if (k == null) { S.MsgWin.SetHotkey(id, 0, 0); continue; }
       uint vk = k.Vk == 0x13 && (k.Mods & 2) != 0 ? 3 : k.Vk;   // Ctrl+Pause arrives as Break
@@ -74,6 +76,8 @@ public partial class AppCore {
   public void SetHotkeyPeer(string text) { SetHotkeyText(text, () => C.HotkeyPeer, v => C.HotkeyPeer = v); }   // show the other PC
   public void SetHotkeyMe(string text) { SetHotkeyText(text, () => C.HotkeyMe, v => C.HotkeyMe = v); }         // show this PC
   public void SetPanicKey(string text) { SetHotkeyText(text, () => C.PanicKey, v => C.PanicKey = v); }         // release a stuck keyboard and mouse
+  public void SetHotkeyStay(string text) { SetHotkeyText(text, () => C.HotkeyStay, v => C.HotkeyStay = v); }      // keep the mouse on this PC
+  public void SetHotkeyMedia(string text) { SetHotkeyText(text, () => C.HotkeyMedia, v => C.HotkeyMedia = v); }   // play or pause the other PC
   void SetHotkeyText(string text, Func<string> get, Action<string> set) {
     var k = Rules.ParseHotkey(text);
     if (k == null) { S.HkErr = "\"" + text + "\" isn't a hotkey DeskGlide understands. Use Ctrl, Alt, Shift or Win with an arrow, a letter, a digit, F1-F24 or Pause, like Ctrl+Alt+Right."; return; }

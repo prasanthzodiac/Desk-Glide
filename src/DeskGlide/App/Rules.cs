@@ -238,8 +238,10 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // and w in fo (the files' newest write time), and mac (this PC's MAC on the adapter toward the other PC, for Wake-on-LAN).
   // With 'drag' in cx, dr: a file drag caught at the edge here, the id of the offer in fo (App/Drag.cs).
   // 'share' (sh, shx: Share a window) was in early 6.0 test builds only and is gone; a peer still sending them is ignored.
+  // With 'alert' in cx, al: an app here wants attention ({ t; a = the app's name }, for 15 s). With 'media', mk: a media key for
+  // the other PC ({ t; c }, for 5 s). sy: the mouse is kept on one PC (from the keyboard PC). All in App/Alerts.cs.
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc", "alert", "media" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -249,7 +251,9 @@ public static partial class Rules {   // Health.cs: the window's Health list
       ["hk"] = Ps.NowMs - s.Hk < 10000 ? s.Hk : 0, ["ha"] = s.HkTo,
       ["fo"] = cfg.Files ? s.Offer?.Json() : null, ["mc"] = cfg.Mic, ["vc"] = s.Cable >= 0,
       ["lk"] = cfg.Link, ["ls"] = cfg.LockSync, ["co"] = s.ClipOffer?.Json(), ["as"] = SvcOn(s.Svc), ["oc"] = s.OutCable,
-      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null
+      ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null,
+      ["al"] = cfg.Alerts && s.AlertOut != null && Ps.NowMs - s.AlertOut.T < 15000 ? s.AlertOut.Json() : null,
+      ["mk"] = s.MediaOut != null && Ps.NowMs - s.MediaOut.T < 5000 ? s.MediaOut.Json() : null, ["sy"] = s.Stay
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

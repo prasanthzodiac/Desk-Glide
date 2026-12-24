@@ -10,6 +10,9 @@ public class Link {
   public volatile int Speed = 100, Dead = 8;  // pointer speed on the other PC (percent); corner dead zone (pixels)
   public volatile bool Game, LockSync;
   public volatile int PanicMods = 3, PanicVk = 0x13;   // RegisterHotKey style; Ctrl+Alt+Pause
+  public volatile int StayMods, StayVk;       // the key that turns Stay on and off while the keyboard is on the other PC (here Windows' hotkey does)
+  public volatile bool Stay;                  // keyboard PC: the pointer stays on the PC it is on, no crossing either way; the panic key ends it
+  public volatile bool Go;                    // keyboard PC: cross to the other PC now, without the edge (an alert was clicked); cleared here
   public string Name = "";
   public static volatile bool NoInject;       // -NoInject: no hooks, no Raw Input, no SendInput; what would be injected goes to Injected
   public volatile bool DualPath = true;       // send on a second adapter too when the other PC is reachable through two
@@ -44,7 +47,7 @@ public class Link {
   public IPAddress SecondPath { get { return Peer2; } }
   public string Pointer { get { return Geo.F(mx) + "," + Geo.F(my); } }   // self-test: where the sender has the pointer on the other PC
 
-  const long OwnTag = 0x44474C4B;   // dwExtraInfo of DeskGlide's own input: "DGLK"
+  internal const long OwnTag = 0x44474C4B;   // dwExtraInfo of DeskGlide's own input: "DGLK"
   const int Resume = 10000;         // a session dropped for less than this resumes as it was: same keys, same sequence numbers
   static readonly Stopwatch clock = Stopwatch.StartNew();
   static long Ms { get { return clock.ElapsedMilliseconds; } }
@@ -130,7 +133,8 @@ public class Link {
         wall = DateTime.UtcNow;
         if (kick) { kick = false; ifFor = null; addrsAt = -100000; Kick("the network changed"); }
         if (endPending) { endPending = false; EndControl(peerName + " started a new session"); }
-        if (panic) { panic = false; if (Active) Return(-1, true, "panic key"); else { if (Controlled) EndControl("panic key"); ReleaseLocal(); } }
+        if (go()) { int x, y; Stay = false; Cursor(out x, out y); Enter(0.5, x, y); }
+        if (panic) { panic = false; Stay = false; if (Active) Return(-1, true, "panic key"); else { if (Controlled) EndControl("panic key"); ReleaseLocal(); } }
         if (peerEnded) { peerEnded = false; Return(-1, true, peerName + " ended it"); }
         if (lockEvt) { lockEvt = false; if (Active) Return(-1, true, "this PC locked"); if (LockSync && Up && Ms - lockedAt > 3000) { Rel(new[] { (byte)'X' }); Note("this PC locked: locking " + peerName + " too"); } }
         Ev e; while (evq.TryDequeue(out e)) Process(e);
@@ -141,6 +145,7 @@ public class Link {
     try { if (Active) Return(-1, true, "DeskGlide stopped"); EndControl("DeskGlide stopped"); Exec(true); if (timer1) { timeEndPeriod(1); timer1 = false; } } catch {}
     if (win != null) PostMessage(win.Handle, 0x8003, IntPtr.Zero, IntPtr.Zero);
   }
+  bool go() { if (!Go) return false; Go = false; return !Active && Sender && Up && HasRemote; }
   void Periodic(long now) {
     if (!fixedMons && now - monsAt >= (Controlled ? 250 : 2000)) { monsAt = now; local = ReadMons(); }   // fresh while injecting: a monitor coming back moves the desktop
     bool wantRaw = Sender && !NoInject;
@@ -228,15 +233,15 @@ public class Link {
       if (NoInject) Geo.Move(local, ref cx, ref cy, dx, dy, '\0', 0);   // the self-test's pointer
       if ((dx != 0 || dy != 0) && Sender && Up && HasRemote && !Blocked()) {
         int x, y; Cursor(out x, out y); double f = Geo.Leave(local, x, y, dx, dy, Dir, Dead);
-        if (!Recoil(f, x, y, dx, dy) && f >= 0) Enter(f, x, y);
-      } else if ((dx != 0 || dy != 0) && Sender && !Up) { int x, y; Cursor(out x, out y); if (Geo.Leave(local, x, y, dx, dy, Dir, Dead) >= 0) EdgeBump = true; }
+        if (!Recoil(f, x, y, dx, dy) && f >= 0 && !Stay) Enter(f, x, y);
+      } else if ((dx != 0 || dy != 0) && Sender && !Up && !Stay) { int x, y; Cursor(out x, out y); if (Geo.Leave(local, x, y, dx, dy, Dir, Dead) >= 0) EdgeBump = true; }
       return;
     }
     fwdAt = Ms;
     if (dx != 0 || dy != 0) {
       double s = Geo.Scale(Speed, localDpi, Geo.DpiAt(remote, mx, my));
       if (relMode) co.Add(dx * s, dy * s);
-      else { double f = Geo.Move(remote, ref mx, ref my, dx * s, dy * s, Geo.Opp(Dir), Dead); if (!Recoil(f, mx, my, dx * s, dy * s) && f >= 0) { dirty = true; Flush(); Return(f, true, "the pointer crossed the edge back"); return; } }
+      else { double f = Geo.Move(remote, ref mx, ref my, dx * s, dy * s, Geo.Opp(Dir), Dead); if (!Recoil(f, mx, my, dx * s, dy * s) && f >= 0 && !Stay) { dirty = true; Flush(); Return(f, true, "the pointer crossed the edge back"); return; } }
       dirty = true;
     }
     for (int b = 0; b < 5; b++) {
@@ -251,11 +256,12 @@ public class Link {
   void Wheel(bool h, int delta) { var d = new byte[4]; d[0] = (byte)'W'; d[1] = (byte)(h ? 1 : 0); BitConverter.GetBytes((short)delta).CopyTo(d, 2); Rel(d); }
   void KeyOut(int vk, int sc, int fl) {
     if (KeyMap.FakeCtrl(vk, sc)) return;
-    bool up = (fl & 0x80) != 0; int before = mods; fwdAt = Ms;
+    bool up = (fl & 0x80) != 0, again = phys[vk & 0xFF]; int before = mods; fwdAt = Ms;
     mods = KeyMap.Apply(mods, vk, up); phys[vk & 0xFF] = !up;
     if (!up && PanicMods != 0 && (vk == PanicVk || (PanicVk == 0x13 && vk == 3)) && (KeyMap.HotMods(before) & PanicMods) == PanicMods) {   // Ctrl+Pause arrives as Break
-      Return(-1, true, "panic key"); return;
+      Stay = false; Return(-1, true, "panic key"); return;
     }
+    if (!up && StayMods != 0 && vk == StayVk && (KeyMap.HotMods(before) & StayMods) == StayMods) { if (!again) Stay = !Stay; return; }   // held down, it repeats: once
     Rel(new[] { (byte)'K', (byte)sc, (byte)((up ? 1 : 0) | ((fl & 1) != 0 ? 2 : 0)), (byte)vk, (byte)before });
   }
   // Just across, the pointer is on the outermost pixels, where the hand's recoil would take it straight back. Until it has

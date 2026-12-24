@@ -102,6 +102,9 @@ public partial class MainWindow : Window {
     Toggle(PauseToggle, core.SetPaused);
     Toggle(DetachToggle, core.SetDetach);
     Toggle(WakeToggle, core.SetWake);
+    Toggle(AlertToggle, core.SetAlerts);
+    Toggle(StayToggle, core.SetStay);
+    Click(MediaPrev, () => core.Media("prev")); Click(MediaPlay, () => core.Media("play")); Click(MediaNext, () => core.Media("next"));
     Toggle(HpAutoToggle, core.SetHpAuto);
     Toggle(StartupToggle, core.SetStartup);
     Toggle(WizStartup, core.SetStartup);
@@ -133,6 +136,8 @@ public partial class MainWindow : Window {
     Commit(FileLimit, core.SetFileLimit);
     Commit(HkPeer, core.SetHotkeyPeer); OnEnter(HkPeer, core.SetHotkeyPeer);
     Commit(HkMe, core.SetHotkeyMe); OnEnter(HkMe, core.SetHotkeyMe);
+    Commit(HkStay, core.SetHotkeyStay); OnEnter(HkStay, core.SetHotkeyStay);
+    Commit(HkMedia, core.SetHotkeyMedia); OnEnter(HkMedia, core.SetHotkeyMedia);
     Commit(PanicKey, core.SetPanicKey); OnEnter(PanicKey, core.SetPanicKey);
     Click(OpenLog, core.OpenLog);
     Click(CopyDiag, core.CopyDiagnostics);
@@ -419,10 +424,14 @@ public partial class MainWindow : Window {
 
     // settings
     bool startup = core.StartupOn;
-    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake;
+    StartupToggle.IsChecked = startup; WizStartup.IsChecked = startup; PauseToggle.IsChecked = C.Paused; DetachToggle.IsChecked = C.Detach; WakeToggle.IsChecked = C.Wake; AlertToggle.IsChecked = C.Alerts;
+    StayToggle.IsChecked = S.Stay || S.PeerStay; StayToggle.IsEnabled = core.CanStay;
+    StayWhy.Text = core.CanStay || !paired || C.KmHost == "" || Ps.Eq(C.KmHost, core.Name) ? "It doesn't cross the edge until you turn this off. " + C.HotkeyStay + " does the same, on either PC." : "Turn this on at " + C.KmHost + ", or press its key: its keyboard and mouse are the shared ones.";
+    MediaPrev.IsEnabled = MediaPlay.IsEnabled = MediaNext.IsEnabled = core.CanMedia; MediaLabel.Text = "What plays on " + peer;
+    MediaWhy.Text = core.PeerOnline && !core.CanMedia ? peer + " needs this DeskGlide version for these buttons. Update it there." : C.HotkeyMedia + " plays or pauses it, too.";
     SetWhy.Text = C.Paused ? "DeskGlide is paused: no switching and no sound." : startup ? "DeskGlide is running, and starts with Windows." : "DeskGlide is running. It doesn't start with Windows.";
-    HkMsg.Text = S.HkErr != "" ? S.HkErr : "The mouse stays where it is, for both."; HkMsg.Foreground = B(S.HkErr != "" ? "Bad" : "Fg2");
-    Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe);
+    HkMsg.Text = S.HkErr; ShowIf(HkMsg, S.HkErr != "");
+    Put(LogPath, C.SynergyLog); Put(AddrSet, C.PeerAddress); Put(Script, C.OnSwitch); Put(HkPeer, C.HotkeyPeer); Put(HkMe, C.HotkeyMe); Put(HkStay, C.HotkeyStay); Put(HkMedia, C.HotkeyMedia);
     Put(FileLimit, C.FileLimitMB.ToString()); Put(PanicKey, C.PanicKey);
     ShowIf(LogRow, !C.Link);   // only needed while another app shares the keyboard and mouse
     RoleText.Text = S.Server ? "This PC has its keyboard and mouse. Log: " + S.Log
@@ -499,6 +508,7 @@ public partial class MainWindow : Window {
   void RunFix(string id) {   // Rules.Health's fixes
     switch (id) {
       case "wake": core.WakePeer(); break;
+      case "stay": core.SetStay(false); break;
       case "firewall": Tell(core.OpenFirewall()); break;
       case "monitor": core.SetMonitor(true); break;
       case "cable": core.OpenCablePage(); break;

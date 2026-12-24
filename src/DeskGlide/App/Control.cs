@@ -75,6 +75,7 @@ public partial class AppCore {
       // follow the server when where the mouse is changes there (not every message, so a hotkey here isn't undone by a stale one)
       bool sa = Ps.Bool(m["sa"]);
       if (server && !S.Server && !C.Link && sa != S.LastSa) { S.LastSa = sa; if (sa) SetActive("peer", n); else SetActive("me", Name); }
+      TakeExtras(m, n);   // alerts, media keys, the mouse kept on one PC (Alerts.cs)
       long hk = Ps.Long(m["hk"]);
       if (hk > S.HkSeen) {   // a hotkey on the other PC
         S.HkSeen = hk; S.Want = null;

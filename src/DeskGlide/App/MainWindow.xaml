@@ -99,6 +99,9 @@
               <Border Style="{StaticResource Row}"><DockPanel>
                 <TextBox x:Name="PanicKey" DockPanel.Dock="Right" Width="320" VerticalAlignment="Center" AutomationProperties.Name="Panic key"/>
                 <StackPanel Margin="0,0,24,0"><TextBlock Text="Panic key"/><TextBlock Style="{StaticResource Sub}" Text="Brings keyboard and mouse back here, even without the network. Also releases any stuck key."/></StackPanel></DockPanel></Border>
+              <Border Style="{StaticResource Row}"><CheckBox x:Name="StayToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Keep the mouse on one PC"><StackPanel>
+                <TextBlock Text="Keep the mouse on one PC"/>
+                <TextBlock x:Name="StayWhy" Style="{StaticResource Sub}"/></StackPanel></CheckBox></Border>
             </StackPanel></Border>
             <TextBlock Style="{StaticResource H}" Text="Lock screen and admin windows"/>
             <Border Style="{StaticResource CardBox}"><StackPanel>
@@ -150,6 +153,12 @@
               <DockPanel DockPanel.Dock="Right" Width="320"><TextBlock x:Name="VolPct" DockPanel.Dock="Right" Width="48" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Fg2}"/>
                 <Slider x:Name="Vol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" AutomationProperties.LabeledBy="{Binding ElementName=VolLabel}"/></DockPanel>
               <TextBlock x:Name="VolLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="MediaPrev" Content="Previous"/>
+                <Button x:Name="MediaPlay" Content="Play or pause" Margin="8,0"/>
+                <Button x:Name="MediaNext" Content="Next"/></StackPanel>
+              <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock x:Name="MediaLabel" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="MediaWhy" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
           </StackPanel></Border>
           <TextBlock Style="{StaticResource H}" Text="Microphone"/>
           <TextBlock x:Name="MicWhy" Style="{StaticResource Body}" Foreground="{DynamicResource Fg2}" Margin="2,-6,0,12"/>
@@ -228,15 +237,21 @@
             <Border Style="{StaticResource Row}"><CheckBox x:Name="WakeToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Wake the other PC when it sleeps"><StackPanel>
               <TextBlock Text="Wake the other PC when it sleeps"/>
               <TextBlock Style="{StaticResource Sub}" Text="When the mouse hits its edge, or you press its hotkey or Switch monitor now. It needs Wake-on-LAN turned on in its BIOS and network adapter."/></StackPanel></CheckBox></Border>
+            <Border Style="{StaticResource Row}"><CheckBox x:Name="AlertToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Alerts from the PC you can't see"><StackPanel>
+              <TextBlock Text="Alerts from the PC you can't see"/>
+              <TextBlock Style="{StaticResource Sub}" Text="When an app there shows a notification or flashes in the taskbar, you see its name here. Never what it says. Click the alert to go there."/></StackPanel></CheckBox></Border>
             <Border Style="{StaticResource Row}"><CheckBox x:Name="DetachToggle" Style="{StaticResource Switch}" AutomationProperties.Name="Take switched monitors off this PC's desktop"><StackPanel>
               <TextBlock Text="Take switched monitors off this PC's desktop"/>
               <TextBlock Style="{StaticResource Sub}" Text="So windows and the pointer can't get lost on a monitor that shows the other PC. Off by default: Windows rearranges windows each time, and it needs another screen to stay on."/></StackPanel></CheckBox></Border>
           </StackPanel></Border>
-          <TextBlock Style="{StaticResource H}" Text="Hotkeys for monitor and sound"/>
+          <TextBlock Style="{StaticResource H}" Text="Hotkeys"/>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><DockPanel><TextBox x:Name="HkPeer" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: show the other PC"/><TextBlock Text="Show the other PC" VerticalAlignment="Center"/></DockPanel></Border>
-            <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkMe" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: show this PC"/><StackPanel VerticalAlignment="Center" Margin="0,0,24,0"><TextBlock Text="Show this PC"/><TextBlock x:Name="HkMsg" Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkMe" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: show this PC"/><StackPanel VerticalAlignment="Center" Margin="0,0,24,0"><TextBlock Text="Show this PC"/><TextBlock Style="{StaticResource Sub}" Text="The mouse stays where it is, for both."/></StackPanel></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkMedia" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: play or pause the other PC"/><TextBlock Text="Play or pause the other PC" VerticalAlignment="Center"/></DockPanel></Border>
+            <Border Style="{StaticResource Row}"><DockPanel><TextBox x:Name="HkStay" DockPanel.Dock="Right" Width="320" AutomationProperties.Name="Hotkey: keep the mouse on one PC"/><TextBlock Text="Keep the mouse on one PC" VerticalAlignment="Center"/></DockPanel></Border>
           </StackPanel></Border>
+          <TextBlock x:Name="HkMsg" Style="{StaticResource Sub}" Foreground="{DynamicResource Bad}" Margin="2,-10,0,20" AutomationProperties.LiveSetting="Polite"/>
           <TextBlock Style="{StaticResource H}" Text="Advanced"/>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <Border Style="{StaticResource Row1}"><DockPanel><TextBox x:Name="AddrSet" DockPanel.Dock="Right" Width="320" VerticalAlignment="Center" AutomationProperties.Name="Other PC's address, optional"/>
@@ -292,29 +307,32 @@
         <StackPanel x:Name="WAgree" Visibility="Collapsed">
           <TextBlock Style="{StaticResource Big}" Text="What DeskGlide uses"/>
           <TextBlock Style="{StaticResource Body}" Text="It links two PCs of yours directly, once you pair them. There is no account, no ads and no tracking, and nothing is sent to us."/>
-          <StackPanel Margin="0,20,0,0">
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE765;"/>
+          <StackPanel Margin="0,14,0,0">
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE765;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Keyboard and mouse"/><TextBlock Style="{StaticResource Sub}" Text="What you type and click goes to the PC the mouse is on. It isn't recorded."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE8C8;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE8C8;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="What you copy"/><TextBlock Style="{StaticResource Sub}" Text="Text, pictures and files go to the other PC with the mouse, to paste there."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F6;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F6;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Sound"/><TextBlock Style="{StaticResource Sub}" Text="Plays on the PC with your headphones, once you choose which."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE720;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE720;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="Off"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Microphone"/><TextBlock Style="{StaticResource Sub}" Text="If you turn it on, the other PC can use your headset's microphone."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F4;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7F4;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Monitor"/><TextBlock Style="{StaticResource Sub}" Text="Its input switches to the PC with the mouse, if they share one."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE839;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xEA8F;"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Alerts"/><TextBlock Style="{StaticResource Sub}" Text="The name of an app that wants you goes to the PC you are at. Never what it says."/></StackPanel></DockPanel>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE839;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Your local network"/><TextBlock Style="{StaticResource Sub}" Text="The PCs find and wake each other on it. If Windows Firewall asks, allow it."/></StackPanel></DockPanel>
-            <DockPanel Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7E8;"/>
+            <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7E8;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" x:Name="AgreeStart" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Start with Windows"/><TextBlock Style="{StaticResource Sub}" Text="You can turn this off on the last page."/></StackPanel></DockPanel>
-            <DockPanel x:Name="AgreeUpdates" Margin="0,0,0,9"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE896;"/>
+            <DockPanel x:Name="AgreeUpdates" Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE896;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Updates"/><TextBlock Style="{StaticResource Sub}" Text="Asks GitHub once a day whether there is a new version. You decide when to install it."/></StackPanel></DockPanel>
           </StackPanel>

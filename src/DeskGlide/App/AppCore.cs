@@ -157,6 +157,8 @@ public partial class AppCore {
     if (S.Want != null && S.Want != S.Active && (now - S.Since).TotalMilliseconds >= (S.Link != null ? 250 : 400)) SetActive(S.Want, S.WantName);
     int hk = MsgWin.Pressed;
     if (hk == 3) { MsgWin.Pressed = 0; if (S.Link != null) S.Link.Panic(); else if (Rules.SvcOn(S.Svc)) SvcPipe.Call(SvcPipe.Name, "panic", 500, true); }   // the panic key while this PC has the keyboard and mouse
+    else if (hk == 4) { MsgWin.Pressed = 0; SetStay(!S.Stay); }
+    else if (hk == 5) { MsgWin.Pressed = 0; Media("play"); }
     else if (hk != 0) { MsgWin.Pressed = 0; ShowPc(hk == 1 ? "peer" : "me"); }
     if (MsgWin.ClipChanged) CheckClipboard(); else OfferCopied();
     if (S.N++ % 5 != 0) return;   // the rest twice a second
@@ -178,6 +180,7 @@ public partial class AppCore {
     if (S.SpeedAt != null && (now - S.SpeedAt.Value).TotalMilliseconds >= 400) { S.SpeedAt = null; SaveConfig(); }   // speed slider: save when it stops
     PollUpdate();
     CheckSwitch();
+    if (O.Shot == null) PollAlerts(now, online);
     if (S.VolAt != null && (now - S.VolAt.Value).TotalMilliseconds >= 400) { S.VolAt = null; Changed(); }   // slider: sync when it stops moving
 
     if ((now - S.MonAt).TotalSeconds >= 30) { S.MonAt = now; RefreshMonitors(); }

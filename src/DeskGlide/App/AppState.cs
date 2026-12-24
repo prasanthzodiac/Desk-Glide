@@ -37,6 +37,9 @@ public class AppState {
   public string DragOut = "", PeerDrag = "";   // a file drag caught at the edge here, as its offer's id ('dr'); the other PC's
   public ClipOffer ClipOffer, PeerClip; public string ClipGot = "", ClipSig = ""; public DateTime ClipSetAt = DateTime.MinValue; public DateTime? ClipBusyAt;
   public SvcStatus Svc; public byte[] AdminKey; public AdminPending AdminPend; public bool AdminWant; public DateTime? AdminUntil;
+  public AppAlert AlertOut; public MediaCmd MediaOut; public long AlertSeen, MediaSeen; public bool Stay, PeerStay;   // sent to the other PC; the newest taken from it; the mouse is kept on one PC (Alerts.cs)
+  public Dictionary<string, DateTime> AlertedAt = new(StringComparer.OrdinalIgnoreCase);
+  public int WakeTries;                               // woken by itself since it was last heard from
   public string MyMac = ""; public DateTime WakeAt = DateTime.MinValue, ArpAt = DateTime.MinValue; public bool? Ddc; public int DdcMiss;   // this PC's MAC toward the other PC ('mac'); Wake-on-LAN sent; ARP asked; a monitor answers DDC/CI
 }
 

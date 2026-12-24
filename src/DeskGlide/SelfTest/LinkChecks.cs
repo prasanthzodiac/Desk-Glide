@@ -189,6 +189,7 @@ public static partial class SelfTest {
       Took(); acc.Clear(); for (int i = 0; i < 4; i++) { A.FeedMouse(1, 1, 0, 0); Thread.Sleep(3); }
       Check(Collect(l => l.Count(s => s.StartsWith("rel ")) >= 2), "game mode: relative movement");
       A.Panic(); Check(Until(() => !A.Active), "panic from the hotkey"); A.Game = false; B.TestBlocked = false;
+      StayChecks(A, B, Took);
       A.TestBlocked = true; A.SetCursor(1900, 540); A.FeedMouse(30, 0, 0, 0);
       Check(!Until(() => A.Active, 300), "link: no crossing while a game holds the pointer here"); A.TestBlocked = false;
       // latency over loopback: made-up input to what the receiver would inject

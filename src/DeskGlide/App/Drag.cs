@@ -28,7 +28,7 @@ public partial class AppCore {
     bool here = l.Sender || l.Controlled, down = (GetAsyncKeyState(1) & 0x8000) != 0; Mon zone = default; PT p = default;
     if (caught && !down) Left();   // its DragLeave hasn't come (yet): never leave the strip up over the edge
     // (not while a drag comes in from the other PC: that starts at this edge too, and the press must land on dragWin)
-    bool near = here && down && !armed && !dragging && l.Up && Rules.DragOut(C, S) && Phys(() => GetCursorPos(out p)) && Geo.Catch(l.Local, p.x, p.y, l.Dir, CatchNear, CatchWidth, l.Dead, out zone);
+    bool near = here && down && !armed && !dragging && l.Up && !l.Stay && Rules.DragOut(C, S) && Phys(() => GetCursorPos(out p)) && Geo.Catch(l.Local, p.x, p.y, l.Dir, CatchNear, CatchWidth, l.Dead, out zone);
     if (near && !caught) ShowCatcher(zone); else if (!caught) catcher?.Hide();
     // the drag went over: done once the button is let go there (keyboard PC), or a moment after (it can't tell, and 'dr' only
     // needs to get there while the button is still held)

@@ -40,6 +40,9 @@
 - **One keyboard and mouse for both PCs,** DeskGlide's own: move the pointer off the screen edge and keep typing on the other PC. It enters at the same height on the other screen, scaled for each monitor's DPI, with a pointer speed slider. It reconnects by itself, and if the other PC goes away the keyboard and mouse come straight back with no key left pressed. A **panic key** (Ctrl+Alt+Pause) takes them back at any time, even without a network.
 - **Monitor follows the mouse,** on every DDC/CI monitor you choose, each with its own input per PC. DeskGlide learns the inputs itself and checks that the monitor really switched.
 - **Hotkeys:** Ctrl+Alt+Right shows the other PC, Ctrl+Alt+Left this one, without moving the mouse (configurable).
+- **Alerts from the PC you can't see:** when an app on the hidden PC shows a notification or flashes in the taskbar, its name pops up where you are. Click it and the mouse, keyboard and screen go there. Only the app's name is sent, never what the notification says.
+- **Play, pause and skip on the other PC** with Ctrl+Alt+Up, the buttons on the Sound page or the tray menu, without going there.
+- **Keep the mouse on one PC:** Ctrl+Alt+Down stops it crossing the edge until you press it again.
 - **Sound:** hear the PC that has the mouse, or both at once, in the headphones on either PC. While you listen to the other PC, the headphones PC mutes its own apps.
 - **Microphone:** your headset microphone works in apps on the other PC too (with VB-Cable there), all the time or only while the mouse is there.
 - **Copy and paste files and folders** between the PCs: copy, move the mouse, press Ctrl+V in Explorer. Up to 2 GB by default. Text and pictures too (up to 32 MB).
@@ -128,12 +131,12 @@ The window has a list of pages on the left. Each page starts with what is happen
 | Page | What it does |
 |---|---|
 | **Home** | Both screens, and what is plugged into each PC. The blue one has the mouse. Drag the other PC's screen to where it stands on your desk, or pick Left / Right / Above / Below; the mouse crosses anywhere along that edge. **Switch monitor now**, and **Health**: problems first, with a button when DeskGlide can fix it. Click a line to open its page. |
-| **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, locking both PCs together, and admin control. |
+| **Keyboard & mouse** | Share them on or off (both PCs), which PC they are plugged into, what the link is doing with its latency and packet loss, the pointer speed on the other PC, game mode, the panic key, keeping the mouse on one PC, locking both PCs together, and admin control. |
 | **Monitor** | Monitor follows mouse; each monitor with "Switch with the mouse" and both PCs' inputs; **Switch monitor now** and **Test** (asks the monitor what it shows, switches nothing). |
-| **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
+| **Sound & microphone** | Sound: Follow mouse / Hear both / Off, the headphones PC, the other PC's volume, play, pause and skip there, and a line that always says what you hear or why not. Microphone: Follow mouse / Always / Off, and what's missing if it doesn't work (VB-Cable, the other PC). |
 | **Copy files** | On or off, what was copied where, progress, the largest copy, and **Open received files** (`Downloads\DeskGlide`). |
 | **Pairing** | Show or type a code; Unpair. |
-| **Settings** | Start with Windows, Pause, waking the other PC, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
+| **Settings** | Start with Windows, Pause, waking the other PC, alerts from it, taking switched monitors off the desktop, the hotkeys, the other PC's address, and a script to run on every switch. |
 | **Help & logs** | This README, a copy of the diagnostics for a bug report, this PC's log and the other PC's. |
 
 Settings that both PCs share (sound mode, headphones, microphone mode, monitors to switch, layout, keyboard PC, keyboard and mouse sharing, locking together) sync automatically; the newest change wins.
@@ -166,7 +169,16 @@ Copy files or folders in Explorer, move the mouse to the other PC, press **Ctrl+
 
 ### Hotkeys
 
-**Ctrl+Alt+Right** shows the other PC and **Ctrl+Alt+Left** this one: the monitor and sound switch, the mouse stays where it is (handy to watch the other PC while you keep typing here). Change them in Settings; if another program already uses a key, Settings says so.
+**Ctrl+Alt+Right** shows the other PC and **Ctrl+Alt+Left** this one: the monitor and sound switch, the mouse stays where it is (handy to watch the other PC while you keep typing here). 
+
+- **Ctrl+Alt+Up** plays or pauses the PC you don't see, whichever that is.
+- **Ctrl+Alt+Down** keeps the mouse on the PC it is on, for example while you play or draw near the edge. Press it again to let the mouse cross. The panic key ends it too, and so does restarting DeskGlide. If the PCs lose their connection, the mouse comes back as always.
+
+Change them in Settings; if another program already uses a key, Settings says so.
+
+### Alerts
+
+While the mouse is on one PC, DeskGlide on the other one watches for apps that want you: a notification pops up, or a taskbar button starts to flash. The PC you are at then shows a notification with the app's name, once every 30 seconds per app at most. Turn it off per PC in Settings. An app that does neither can't be seen, and with Windows' Do not disturb on, notifications don't pop up, so there is no alert for them.
 
 ## PCs on different networks
 
@@ -184,6 +196,8 @@ DeskGlide finds the other PC with a network broadcast. Where broadcast doesn't r
 | Monitor follows mouse | Switch the monitor when the mouse moves to the other PC |
 | Sound | Follow mouse / Hear both / Off |
 | Headphones are plugged into | This PC or the other one |
+| Play or pause the other PC | Its music or video, without going there |
+| Keep the mouse on this PC | The mouse doesn't cross the edge until you uncheck it |
 | Pause | Stop switching and sound until you uncheck it |
 | Start with Windows | Start DeskGlide when you sign in (checked by default) |
 | Quit | Stop DeskGlide until the next login, or until you open it from the Start menu or Desktop shortcut (closing the window only hides it) |

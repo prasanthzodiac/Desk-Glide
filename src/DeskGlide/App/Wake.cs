@@ -42,6 +42,12 @@ public static class Wol {
     }
     return o;
   }
+  // What to say when waking it by itself, after `tries` earlier ones nobody answered: the user hears of the first, and once that
+  // it doesn't work; the signal still goes out each time. "" = nothing
+  public static string Tell(int tries, string peer) {
+    return tries == 0 ? "Waking " + peer + "... (it needs Wake-on-LAN turned on in its BIOS and network adapter)"
+      : tries == 3 ? peer + " didn't wake up after 3 tries. Turn it on by hand. To wake it from here, turn on Wake-on-LAN in its BIOS and network adapter, or turn waking off in Settings." : "";
+  }
   public static int Send(byte[] mac, IPAddress peer) {   // to UDP ports 9 and 7 of each target; how many went out
     Nic.List(out int[] _, out IPAddress[] ip, out IPAddress[] mask, out bool[] _, out bool[] _);
     byte[] pk = Packet(mac); int sent = 0;
@@ -77,22 +83,25 @@ public partial class AppCore {
 
   // The user reaches for the other PC (the mouse at its edge, its hotkey, Switch monitor now): wake it if it has been gone a while
   void AutoWake() {
-    if (S.Link?.Up == true || S.Svc?["up"] == "1") return;   // it answers on the keyboard and mouse link: awake
+    if (S.Link?.Up == true || S.Svc?["up"] == "1") { S.WakeTries = 0; return; }   // it answers on the keyboard and mouse link: awake
     var now = DateTime.UtcNow;
-    if (Wol.Due(C.Wake, C.PeerMac, S.PeerSeen, S.WakeAt, now)) WakePeer();
+    if (Wol.Due(C.Wake, C.PeerMac, S.PeerSeen, S.WakeAt, now)) { WakePeer(Wol.Tell(S.WakeTries, PeerLabel)); S.WakeTries++; }
     else if (C.Wake && Paired && C.PeerMac == "" && (now - S.PeerSeen).TotalSeconds > 30)
       Once("nomac", "Can't wake " + PeerLabel + ": DeskGlide learns its network address once both PCs have been on together.");
   }
-  public void WakePeer() {   // also the Health list's button
+  public void WakePeer() { WakePeer(Wol.Tell(0, PeerLabel)); }   // the Health list's button
+  void WakePeer(string tell) {
     var mac = Wol.ParseMac(C.PeerMac);
     if (mac == null) { Say("Can't wake " + PeerLabel + " yet: DeskGlide learns its network address once both PCs have been on together."); return; }
     S.WakeAt = DateTime.UtcNow;
     if (O.DryRun) { Say("dry run: would wake " + PeerLabel + " (" + C.PeerMac + ")"); return; }
     int n = Wol.Send(mac, S.PeerAddr ?? S.FixedIp);
-    Say("Waking " + PeerLabel + "... (it needs Wake-on-LAN turned on in its BIOS and network adapter)", n > 0 ? "info" : "error");
+    if (n == 0) Say("Can't wake " + PeerLabel + ": the network doesn't take the signal.", "error");
+    else if (tell != "") Say(tell, "info");
   }
   // From each state message: the MAC it announces; a 5.x PC announces none, then the ARP table (every 5 minutes at most)
   void LearnMac(string announced, IPAddress from) {
+    S.WakeTries = 0;   // it's awake
     string mac = Wol.MacText(Wol.ParseMac(announced));
     if (mac == "" && (DateTime.UtcNow - S.ArpAt).TotalMinutes >= 5) { S.ArpAt = DateTime.UtcNow; mac = Wol.Arp(from); }
     if (mac == "" || mac == C.PeerMac) return;
