@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- DeskGlide's MSIX package for the Microsoft Store. Make-Release.ps1 fills in the $...$ values: the identity comes from
      Partner Center (Product identity), the version from DeskGlide.csproj. One restricted capability,
-     runFullTrust: a normal desktop app (input hooks, DDC/CI, sound). No others: Microsoft approves allowElevation,
+     runFullTrust: a normal desktop app (input hooks, DDC/CI, sound), and globalMediaControl, an ordinary one: what plays, for the
+     control center. No others: Microsoft approves allowElevation,
      unvirtualizedResources and services only for partners or certain games, so this version has no admin control and keeps
      its settings in the package's own folder (Install.DataFolder). -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap10 desktop desktop2 rescap">
+  IgnorableNamespaces="uap uap7 uap10 desktop desktop2 rescap">
   <Identity Name="$NAME$" Publisher="$PUBLISHER$" Version="$VERSION$" ProcessorArchitecture="x64"/>
   <Properties>
     <DisplayName>DeskGlide</DisplayName>
@@ -46,6 +48,7 @@
     </desktop2:Extension>
   </Extensions>
   <Capabilities>
+    <uap7:Capability Name="globalMediaControl"/>
     <rescap:Capability Name="runFullTrust"/>
   </Capabilities>
 </Package>

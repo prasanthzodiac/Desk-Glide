@@ -12,7 +12,7 @@ and the [capability rules](https://learn.microsoft.com/windows/apps/package-and-
 | Updates | the Store | a new link in Partner Center, and DeskGlide's own updater |
 | Admin control | left out: the Store generally doesn't take services (10.2.4) | in it: must be named in the certification notes, and may be refused |
 
-**Use the MSIX.** It needs no certificate and asks for one capability, `runFullTrust`, which every desktop app needs. In Partner
+**Use the MSIX.** It needs no certificate and asks for `runFullTrust`, which every desktop app needs, and `globalMediaControl` (what plays). In Partner
 Center the two are different kinds of product, each with its own reserved name.
 
 ## What the policies ask, and where DeskGlide stands
@@ -27,7 +27,7 @@ Center the two are different kinds of product, each with its own reserved name.
 | 10.3 | can be tested | notes for certification below |
 | 10.5.1 | a privacy policy, always for desktop apps | [PRIVACY.md](../PRIVACY.md), linked on the setup guide's second page, where the user agrees to it, and on the Help page |
 | 10.5.4 | personal information sent encrypted | everything between two DeskGlide 6 PCs once they have found each other, but the Wake-on-LAN packets |
-| 10.6 | only the capabilities it needs | `runFullTrust` only |
+| 10.6 | only the capabilities it needs | `runFullTrust`, and `globalMediaControl` for the control center (title, cover, play and pause) |
 | 10.14 | company account if you act for a business | individual account for a personal project |
 | 11.11 | age rating | answer the questionnaire: no content, no chat, no purchases, no location |
 
@@ -43,10 +43,10 @@ Center the two are different kinds of product, each with its own reserved name.
    $env:DESKGLIDE_MSIX_NAME = '<Package/Identity/Name>'
    $env:DESKGLIDE_MSIX_PUBLISHER = '<Package/Identity/Publisher, starts with CN=>'
    $env:DESKGLIDE_MSIX_PUBLISHER_NAME = '<Package/Properties/PublisherDisplayName>'
-   .\build\Make-Release.ps1
+   .\build\Make-Release.ps1 -OutDir .\release\store   # its own folder: the files published on GitHub stay as they are
    ```
 
-5. Upload `release\DeskGlide-<version>.msix` under Packages, the texts below, the pictures in `build/store/`.
+5. Upload `release\store\DeskGlide-<version>.msix` under Packages, the texts below, the pictures in `build/store/`.
 6. Submission options, why `runFullTrust` is needed: "DeskGlide is a desktop (WPF) app. It shares one keyboard and mouse between
    the user's two PCs with low-level input hooks and SendInput, switches the monitor's input over DDC/CI and streams sound with
    WASAPI. These Windows APIs need full trust."
@@ -94,7 +94,7 @@ Center the two are different kinds of product, each with its own reserved name.
 - Run the Windows App Certification Kit on it, in an administrator terminal:
 
   ```powershell
-  & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath .\release\DeskGlide-6.0.0.msix -reportoutputpath "$env:TEMP\deskglide-wack.xml"
+  & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath .\release\store\DeskGlide-6.0.0.msix -reportoutputpath "$env:TEMP\deskglide-wack.xml"
   ```
 
 ## EXE, only if the MSIX is refused

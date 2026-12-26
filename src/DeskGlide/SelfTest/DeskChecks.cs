@@ -26,6 +26,10 @@ public static partial class SelfTest {
     string big = new string('a', 5 << 20); d = Rules.RichData(Rules.RichClip("t", html, big)); Check(d.ContainsText(System.Windows.Forms.TextDataFormat.Html) && !d.ContainsText(System.Windows.Forms.TextDataFormat.Rtf), "formatted copy: a document full of pictures goes without its rich text");
     Check(Rules.RichClip("t", big, big) == null, "formatted copy: both too big: plain text"); Check(Rules.Caps.Contains("rich"), "formatted copy: announced in cx");
 
+    // Windows lets this app ask what plays (from the Store: only with globalMediaControl in the package). What it is isn't printed
+    string no = null; try { if (!Task.Run(async () => await Player.Read()).Wait(8000)) no = "no answer"; } catch (Exception e) { no = e.InnerException?.Message ?? e.Message; }
+    Check(no == null, "now playing: Windows lets this app ask: " + no);
+
     // what a monitor says it can do: a real MSI's, one without spaces, one without input switching, odd ones
     string msi = "(prot(monitor)type(LCD)model(MSI)cmds(01 02 03 07 0C E3 F3)vcp(04 10 12 14(04 05 08 0B) 16 18 1A 60( 11 12 0F) CC(00 01 60 03) D6(05)) mswhql(1)asset_eep(40)mccs_ver(2.2))";
     Check(Rules.CapsInputs(msi).SequenceEqual(new[] { 0x11, 0x12, 0x0F }), "monitor: inputs from its own list");
