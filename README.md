@@ -37,6 +37,8 @@
 
 ## Features
 
+<img align="right" width="290" src="https://raw.githubusercontent.com/prasanthzodiac/Desk-Glide/main/docs/control-center.png" alt="The control center: what plays on both PCs, volume, brightness and quick switches">
+
 - **One keyboard and mouse for both PCs,** DeskGlide's own: move the pointer off the screen edge and keep typing on the other PC. It enters at the same height on the other screen, scaled for each monitor's DPI, with a pointer speed slider. It reconnects by itself, and if the other PC goes away the keyboard and mouse come straight back with no key left pressed. A **panic key** (Ctrl+Alt+Pause) takes them back at any time, even without a network.
 - **Monitor follows the mouse,** on every DDC/CI monitor you choose, each with its own input per PC. DeskGlide learns the inputs itself and checks that the monitor really switched.
 - **Hotkeys:** Ctrl+Alt+Right shows the other PC, Ctrl+Alt+Left this one, without moving the mouse (configurable).

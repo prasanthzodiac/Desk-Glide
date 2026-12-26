@@ -46,7 +46,9 @@ https://github.com/dotnet/core/blob/main/license-information-windows.md
 
 - The .NET runtime inside DeskGlide.exe (coreclr), PresentationNative_cor3.dll, vcruntime140_cor3.dll, wpfgfx_cor3.dll:
   .NET Library License, https://dotnet.microsoft.com/dotnet_library_license.htm
-- D3DCompiler_47_cor3.dll: Windows SDK License, https://learn.microsoft.com/legal/windows-sdk/license
+- D3DCompiler_47_cor3.dll, Microsoft.Windows.SDK.NET.dll (what plays, for the control center; Copyright (c) Microsoft
+  Corporation, all rights reserved): Windows SDK License, https://learn.microsoft.com/legal/windows-sdk/license
+- WinRT.Runtime.dll (C#/WinRT, https://github.com/microsoft/CsWinRT, Copyright (c) Microsoft Corporation): the MIT license below.
 
 Everything else of .NET is under the MIT license below.
 
