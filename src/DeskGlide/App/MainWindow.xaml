@@ -342,7 +342,7 @@
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Your local network"/><TextBlock Style="{StaticResource Sub}" Text="The PCs find and wake each other on it. If Windows Firewall asks, allow it."/></StackPanel></DockPanel>
             <DockPanel Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE7E8;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" x:Name="AgreeStart" Text="On"/>
-              <StackPanel><TextBlock FontWeight="SemiBold" Text="Start with Windows"/><TextBlock Style="{StaticResource Sub}" Text="You can turn this off on the last page."/></StackPanel></DockPanel>
+              <StackPanel><TextBlock FontWeight="SemiBold" Text="Start with Windows"/><TextBlock Style="{StaticResource Sub}" x:Name="AgreeStartHow" Text="You can turn this off on the last page."/></StackPanel></DockPanel>
             <DockPanel x:Name="AgreeUpdates" Margin="0,0,0,4"><TextBlock Style="{StaticResource Glyph}" Foreground="{DynamicResource Fg2}" VerticalAlignment="Top" Margin="0,1,14,0" Text="&#xE896;"/>
               <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="18,1,0,0" Width="40" TextAlignment="Right" Text="On"/>
               <StackPanel><TextBlock FontWeight="SemiBold" Text="Updates"/><TextBlock Style="{StaticResource Sub}" Text="Asks GitHub once a day whether there is a new version. You decide when to install it."/></StackPanel></DockPanel>

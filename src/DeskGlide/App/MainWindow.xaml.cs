@@ -163,7 +163,7 @@ public partial class MainWindow : Window {
     });
     Click(WizBack, () => ShowWizard(core.S.Wiz - 1));
     Click(WizSkip, () => { if (core.Agreed) ShowWizard(0); else if (MessageBox.Show(this, "DeskGlide can't work without this, so it closes now" + (Install.Packaged ? "." : " and won't start with Windows.") + " Open it again if you change your mind, or uninstall it in Windows Settings > Apps.", "DeskGlide", MessageBoxButton.OKCancel) == MessageBoxResult.OK) core.Decline(); });
-    Click(AgreePrivacy, core.OpenPrivacy); ShowIf(AgreeUpdates, !Install.Packaged); if (Install.Packaged) AgreeStart.Text = "Off";   // the Store does that
+    Click(AgreePrivacy, core.OpenPrivacy); ShowIf(AgreeUpdates, !Install.Packaged); if (Install.Packaged) { AgreeStart.Text = "Off"; AgreeStartHow.Text = "You can turn this on on the last page."; }   // the Store does the updates
     Click(FwGo, () => Tell(core.OpenFirewall())); Click(SetupAgain, () => ShowWizard(1));
     Picked(WLeft, () => core.SetLayout("left")); Picked(WRight, () => core.SetLayout("right")); Picked(WUp, () => core.SetLayout("up")); Picked(WDown, () => core.SetLayout("down"));
     Picked(OneMon, () => core.SetMonitor(true)); Picked(OwnMon, () => core.SetMonitor(false));
