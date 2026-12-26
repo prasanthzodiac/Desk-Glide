@@ -112,6 +112,8 @@ public class Link {
     if (Controlled) { InjButton(0, down, true); return; }
     if (NoInject) Would("button 0 " + (down ? "down" : "up")); else SendMouse(0, 0, 0, down ? BtnDown[0] : BtnUp[0]);
   }
+  // Keyboard PC: the left button, held since before the crossing, pressed on the other PC too (its app has a file drag to start there)
+  public void PressThere() { Enq(2, 0, 0, 0, 0); }
   void Enq(int kind, int a, int b, int c, int d) { evq.Enqueue(new Ev { Kind = kind, A = a, B = b, C = c, D = d }); wake.Set(); }
   static Thread Run(ThreadStart f) { var t = new Thread(f); t.IsBackground = true; t.Start(); return t; }
   void Note(string s) { if (Log.Count < 500) Log.Enqueue(s); }
@@ -227,6 +229,7 @@ public class Link {
   static readonly int[] RawDown = { 1, 4, 0x10, 0x40, 0x100 }, RawUp = { 2, 8, 0x20, 0x80, 0x200 }, BtnVk = { 1, 2, 4, 5, 6 };   // L R M X1 X2
   void Process(Ev e) {
     if (e.Kind == 1) { if (Active) KeyOut(e.A, e.B, e.C); return; }
+    if (e.Kind == 2) { if (Active && phys[1]) { Flush(); Button(0, true); } return; }   // let go meanwhile: nothing to press
     int dx = e.A, dy = e.B, bf = e.C;
     for (int b = 0; b < 5; b++) { if ((bf & RawDown[b]) != 0) phys[BtnVk[b]] = true; if ((bf & RawUp[b]) != 0) phys[BtnVk[b]] = false; }
     if (!Active) {
@@ -247,11 +250,14 @@ public class Link {
     for (int b = 0; b < 5; b++) {
       if ((bf & (RawDown[b] | RawUp[b])) == 0) continue;
       Flush();   // the pointer gets there before the click
-      var d = new byte[12]; d[0] = (byte)'B'; d[1] = (byte)b; d[2] = (byte)((bf & RawDown[b]) != 0 ? 1 : 0); d[3] = (byte)(relMode ? 1 : 0);
-      Put(d, 4, (uint)Geo.F(mx)); Put(d, 8, (uint)Geo.F(my)); Rel(d);
+      Button(b, (bf & RawDown[b]) != 0);
     }
     if ((bf & 0x400) != 0) Wheel(false, e.D);   // raw deltas, small ones too (precision touchpads, free-spinning wheels)
     if ((bf & 0x800) != 0) Wheel(true, e.D);
+  }
+  void Button(int b, bool down) {
+    var d = new byte[12]; d[0] = (byte)'B'; d[1] = (byte)b; d[2] = (byte)(down ? 1 : 0); d[3] = (byte)(relMode ? 1 : 0);
+    Put(d, 4, (uint)Geo.F(mx)); Put(d, 8, (uint)Geo.F(my)); Rel(d);
   }
   void Wheel(bool h, int delta) { var d = new byte[4]; d[0] = (byte)'W'; d[1] = (byte)(h ? 1 : 0); BitConverter.GetBytes((short)delta).CopyTo(d, 2); Rel(d); }
   void KeyOut(int vk, int sc, int fl) {
@@ -687,7 +693,7 @@ public class Link {
     hookFor = l; try { return (keyboard ? KbProc(0, IntPtr.Zero, data) : MsProc(0, IntPtr.Zero, data)).ToInt32(); } finally { hookFor = null; }
   }
   delegate bool MonEnum(IntPtr h, IntPtr dc, ref RC r, IntPtr p);
-  static Mon[] ReadMons() {   // physical pixels (this thread is PerMonitorV2) and each monitor's DPI
+  internal static Mon[] ReadMons() {   // physical pixels (this thread is PerMonitorV2) and each monitor's DPI
     var o = new List<Mon>();
     MonEnum cb = (IntPtr h, IntPtr dc, ref RC r, IntPtr p) => { uint x, y; int dpi = 96; try { if (GetDpiForMonitor(h, 0, out x, out y) == 0) dpi = (int)x; } catch {} o.Add(new Mon(r.l, r.t, r.r, r.b, dpi)); return true; };
     EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, cb, IntPtr.Zero);

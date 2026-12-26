@@ -13,6 +13,10 @@ namespace DeskGlide;
 //   an invisible window under the pointer, presses the left button on it (Link.Press) and starts its own drag of those files.
 //   The real release drops them: at once if they're here, after a short wait with progress if they nearly are, else no drop
 //   and "paste with Ctrl+V when it's done". The drag offers copying only, so what is in the drop folder stays.
+// With admin control on the PC that is controlled, its service has the Link, so the app there can't see the pointer come, nor
+// press the button. The state messages do it: the keyboard PC says 'dh' (the drag came over, button held), the other app puts its
+// window under the pointer and answers 'dw' (the drag it is ready for), and the keyboard PC presses the button there
+// (Link.PressThere, like any click). Needs 'adrag' in cx.
 // With a 5.x PC (no 'drag' in its cx) none of this runs: dragging to the edge behaves as before.
 // ponytail: buttons swapped for the left hand aren't handled (Link carries the physical left button)
 public partial class AppCore {
@@ -20,24 +24,33 @@ public partial class AppCore {
   const double DragCap = 10;                  // s: the longest a drop waits for files still coming
   EdgeWin catcher, dragWin; bool caught, armed, dragging; DateTime leftAt, armedAt, dragAt; string dragDone = "", dragId = "", savedFor = "";
 
+  string pressedFor = "";                     // keyboard PC: the drag its button was pressed for on the other PC
+  bool ByService { get { return S.Link == null && Rules.SvcOn(S.Svc) && !Ps.Eq(C.KmHost, Name); } }   // controlled through the admin service
+  char DirToPeer { get { var s = CurrentLayout().Show; return s != null ? s.Dir[0] : 'r'; } }
+
   void PollDrag() {   // every tick
-    var l = S.Link;
-    if (l == null || O.Shot != null) return;
+    var l = S.Link; bool svc = ByService;
+    if ((l == null && !svc) || O.Shot != null) return;
+    if (S.PeerDrag == "") dragDone = "";   // that drag is over: the same files can be dragged again
     // ---- out: the catcher, while the button is down near the edge (on the keyboard PC also after crossing: its pointer
     // stays at the edge with the button down until Link lets go of it) ----
-    bool here = l.Sender || l.Controlled, down = (GetAsyncKeyState(1) & 0x8000) != 0; Mon zone = default; PT p = default;
+    bool here = svc ? S.Active == "me" : l.Sender || l.Controlled, up1 = svc ? S.Svc["up"] == "1" && !S.PeerStay : l.Up && !l.Stay, down = (GetAsyncKeyState(1) & 0x8000) != 0; PT p = default;
     if (caught && !down) Left();   // its DragLeave hasn't come (yet): never leave the strip up over the edge
     // (not while a drag comes in from the other PC: that starts at this edge too, and the press must land on dragWin)
-    bool near = here && down && !armed && !dragging && l.Up && !l.Stay && Rules.DragOut(C, S) && Phys(() => GetCursorPos(out p)) && Geo.Catch(l.Local, p.x, p.y, l.Dir, CatchNear, CatchWidth, l.Dead, out zone);
+    Mon zone = default; bool near = here && down && !armed && !dragging && up1 && Rules.DragOut(C, S) && AtEdge(out zone);
     if (near && !caught) ShowCatcher(zone); else if (!caught) catcher?.Hide();
     // the drag went over: done once the button is let go there (keyboard PC), or a moment after (it can't tell, and 'dr' only
     // needs to get there while the button is still held)
-    bool held = l.Sender ? l.Active && l.LeftHeld : (DateTime.UtcNow - leftAt).TotalSeconds < 2;
-    if (S.DragOut != "" && !caught && !held) EndDragOut(false);
+    bool held = l != null && l.Sender ? l.Active && l.LeftHeld : (DateTime.UtcNow - leftAt).TotalSeconds < (svc ? 3 : 2);
+    if (S.DragOut != "" && !caught && !held) EndDragOut(svc && S.Svc["controlled"] == "1");   // the service's word is up to 2 s old: by now it knows. Still here: it was let go at the edge
+    if (S.DragOut != "" && l != null && l.Sender && l.Active && l.LeftHeld) {   // it is over there, held
+      if (!S.DragHanded && S.PeerCx.Contains("adrag")) { S.DragHanded = true; SendState(); }
+      if (S.PeerReady == S.DragOut && pressedFor != S.DragOut) { pressedFor = S.DragOut; l.PressThere(); }
+    }
     // ---- in ----
     if (dragging) return;
-    if (armed) { if ((DateTime.UtcNow - armedAt).TotalSeconds > 1) { armed = false; dragWin.Hide(); } return; }   // the press never came
-    bool mine = l.Sender ? !l.Active : l.Controlled, up = l.Sender ? !l.LeftHeld : l.LeftUp;
+    if (armed) { if ((DateTime.UtcNow - armedAt).TotalSeconds > (svc ? 3 : 1) || (svc && S.PeerDrag == "")) { armed = false; dragWin.Hide(); S.DragReady = ""; } return; }   // the press never came, or it was let go already
+    bool mine = svc ? S.PeerHanded : l.Sender ? !l.Active : l.Controlled, up = !svc && (l.Sender ? !l.LeftHeld : l.LeftUp);
     if (!Rules.DragIn(C, S) || !Rules.StartDrag(S.PeerDrag, S.PeerOffer, dragDone, mine, up, (long)C.FileLimitMB << 20)) return;
     dragDone = S.PeerDrag;
     FetchFiles();   // as when the mouse arrives; nothing new if it's already coming or here
@@ -46,8 +59,20 @@ public partial class AppCore {
     if (dragWin == null) dragWin = new EdgeWin { Down = DragDown };
     if (!Phys(() => GetCursorPos(out p))) return;
     dragWin.Show(new Mon(p.x - 32, p.y - 32, p.x + 32, p.y + 32, 96));   // big enough that the pointer, still moving, is on it when the press lands
-    armed = true; armedAt = DateTime.UtcNow; l.Press(true);
+    armed = true; armedAt = DateTime.UtcNow;
+    if (!svc) l.Press(true);
+    else {   // the press takes a round trip and the pointer goes on moving: the whole desktop is the window until then
+      Phys(() => { Geo.Bounds(Link.ReadMons(), out int bx, out int by, out int bw, out int bh); dragWin.Show(new Mon(bx, by, bx + bw, by + bh, 96)); return true; });
+      S.DragReady = dragDone; SendState();
+    }
     Say("Dragging " + Rules.OfferText(S.PeerOffer) + " from " + PeerLabel);
+  }
+
+  // The pointer is close to the edge toward the other PC, where it crosses; zone: the strip along it
+  bool AtEdge(out Mon zone) {
+    var l = S.Link; PT p = default; Mon z = default;
+    bool ok = Phys(() => GetCursorPos(out p) && (l != null ? Geo.Catch(l.Local, p.x, p.y, l.Dir, CatchNear, CatchWidth, l.Dead, out z) : Geo.Catch(Link.ReadMons(), p.x, p.y, DirToPeer, CatchNear, CatchWidth, 8, out z)));
+    zone = z; return ok;
   }
 
   // ---------- out ----------
@@ -61,7 +86,7 @@ public partial class AppCore {
   }
   void Caught(string[] list) {   // a drag reached the catcher
     var l = S.Link;
-    if (list.Length == 0 || l == null || dragging || !Rules.DragOut(C, S)) return;   // not files, or this PC's own drag from the other PC
+    if (list.Length == 0 || (l == null && !ByService) || dragging || !Rules.DragOut(C, S)) return;   // not files, or this PC's own drag from the other PC
     if (S.Offer == null || Files.OfferPaths == null || string.Join("|", Files.OfferPaths) != string.Join("|", list)) {   // the same files again: the same offer
       long limit = (long)C.FileLimitMB << 20, bytes, newest = 0;
       try { bytes = Files.Measure(list, limit, out newest); } catch { bytes = -2; }   // ponytail: walked here, as a copy is in CheckClipboard
@@ -71,7 +96,7 @@ public partial class AppCore {
       }
       Files.Offer(list); S.Offer = Rules.FileOffer(Files.OfferId, list, bytes, newest);
     }
-    caught = true; S.DragOut = Files.OfferId; l.DragOut = l.Sender;
+    caught = true; S.DragOut = Files.OfferId; S.DragHanded = false; pressedFor = ""; if (l != null) l.DragOut = l.Sender;
     S.FileErr = false; S.FileMsg = "Dragging " + Rules.OfferText(S.Offer) + " to " + PeerLabel + "...";
     Say("Dragging " + Rules.OfferText(S.Offer) + " to " + PeerLabel); SendState();
   }
@@ -79,12 +104,12 @@ public partial class AppCore {
     if (!caught) return;
     caught = false; leftAt = DateTime.UtcNow;
     var l = S.Link;
-    if (l != null && (l.Sender ? l.Active : !l.Controlled)) return;
+    if (l == null || (l.Sender ? l.Active : !l.Controlled)) return;   // l null: the service has it, PollDrag settles it in a moment
     EndDragOut(true);
   }
   void EndDragOut(bool withdraw) {
     if (S.Link != null) S.Link.DragOut = false;
-    S.DragOut = "";
+    S.DragOut = ""; S.DragHanded = false;
     if (withdraw) { S.Offer = null; Files.Offer(null); S.FileMsg = ""; MsgWin.ClipChanged = true; }   // what is on the clipboard is offered again
     else S.FileMsg = "Dragged " + Rules.OfferText(S.Offer) + " to " + PeerLabel + ".";
     SendState();
@@ -93,9 +118,9 @@ public partial class AppCore {
   // ---------- in ----------
   void DragDown() {   // the press landed on the invisible window: the drag starts here
     if (!armed) return;
-    armed = false; var l = S.Link;
+    armed = false; var l = S.Link; bool svc = ByService; S.DragReady = "";
     try {
-      if (l == null || !(l.Sender ? !l.Active && l.LeftHeld : l.Controlled && !l.LeftUp)) { l?.Press(false); return; }   // let go already
+      if (!svc && (l == null || !(l.Sender ? !l.Active && l.LeftHeld : l.Controlled && !l.LeftUp))) { l?.Press(false); return; }   // let go already
       dragging = true;
       var dob = new System.Windows.Forms.DataObject();
       SetPaths(dob, DragGot() ?? (S.PeerOffer?.Names ?? new string[0]).Select(n => Path.Combine(O.DropDir, Path.GetFileName(n))).ToArray());   // a guess until they're here
@@ -111,6 +136,8 @@ public partial class AppCore {
   // The button was let go here during the drag: true = drop now. This thread waits for files nearly here (the UI with it,
   // briefly; a small window on its own thread shows the progress); for longer, no drop and the Copy files page says so.
   bool DragRelease(System.Windows.Forms.DataObject dob) {
+    // through the service, the pointer going back shows only as the button let go: at that edge, nothing is dropped
+    if (ByService && AtEdge(out _)) return false;
     string[] got = DragGot();
     string d = Rules.DragWait(got != null, DragFailed(), Files.Done - Files.From, Files.Total - Files.Done, (DateTime.UtcNow - dragAt).TotalSeconds, DragCap);
     if (d == "wait") {
@@ -123,7 +150,7 @@ public partial class AppCore {
     if (d == "later") { S.FileErr = false; S.FileMsg = "Still copying " + Rules.OfferText(S.PeerOffer) + " from " + PeerLabel + ": paste with Ctrl+V when it's done."; Say(S.FileMsg, "info"); }
     return false;   // "none": PollFetch says what went wrong
   }
-  bool DragGone() { var l = S.Link; return l == null || (l.Sender ? l.Active : !l.Controlled); }   // the pointer went back to the other PC
+  bool DragGone() { var l = S.Link; return l == null ? !ByService : (l.Sender ? l.Active : !l.Controlled); }   // the pointer went back to the other PC
 
   // ---------- Win32 and OLE ----------
   // An invisible (alpha 1 of 255: 0 may not be hit), topmost, never activated popup, in physical pixels like Link's monitors

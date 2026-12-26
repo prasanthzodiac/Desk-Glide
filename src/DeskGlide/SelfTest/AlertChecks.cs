@@ -98,5 +98,10 @@ public static partial class SelfTest {
     A.Go = true; Check(Until(() => !A.Go) && A.Active, "go: already there, nothing happens"); Home();
     B.Go = true; Check(Until(() => !B.Go) && !B.Active && !A.Active, "go: only the PC with the keyboard can");
     A.StayMods = A.StayVk = 0;
+    // a file drag to a PC with admin control: the button, held since before the crossing, is pressed there on request
+    A.SetCursor(1900, 540); A.FeedMouse(0, 0, 0x1, 0); A.FeedMouse(30, 0, 0, 0); Until(() => A.Active && B.Controlled); Thread.Sleep(100); took();
+    A.PressThere(); var ev = new List<string>(); Check(Until(() => { ev.AddRange(took()); return ev.Any(x => x.StartsWith("button 0 down")); }, 1000), "drag: the held button is pressed on the other PC");
+    A.FeedMouse(0, 0, 0x2, 0); Check(Until(() => { ev.AddRange(took()); return ev.Any(x => x.StartsWith("button 0 up")); }, 1000), "drag: and let go there"); ev.Clear();
+    A.PressThere(); Thread.Sleep(200); Check(!took().Any(x => x.StartsWith("button 0 down")), "drag: not pressed once it was let go"); Home();
   }
 }

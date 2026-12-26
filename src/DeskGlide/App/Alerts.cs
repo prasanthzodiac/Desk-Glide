@@ -119,6 +119,7 @@ public partial class AppCore {
     if (k != null && k.T > S.MediaSeen) { S.MediaSeen = k.T; MediaHere(k.C); }
     if (Ps.Bool(m["wp"])) { if (S.PeerWants < DateTime.UtcNow) readAt = DateTime.MinValue; S.PeerWants = DateTime.UtcNow.AddSeconds(5); } else S.PeerWants = DateTime.MinValue;   // it says so every 2 s
     if (S.Panel && NowPlaying.From(m["np"]) is { } np) S.PeerNow = np;
+    S.PeerHanded = Ps.Bool(m["dh"]); S.PeerReady = Ps.Str(m["dw"]);   // a file drag through the admin service (Drag.cs)
     S.PeerIdle = Ps.Int(m["ui"]);   // an older version doesn't say: in use
     if (m["lw"] is JsonObject lw && Rules.TakeLook(C, Ps.IntMap(lw))) SaveConfig();
     bool stay = Ps.Bool(m["sy"]);

@@ -8,31 +8,20 @@ public static class Dg {
   // state: 0 = app icon (two-tone), 1 = this PC has the mouse, 2 = the other PC has it, 3 = grey (paused / not paired)
   public static Bitmap DrawIcon(int size, int state) {
     var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-    float k = size / 16f;   // drawn on a 16-unit grid so 16 px stays crisp
-    Color frame = state == 3 ? Color.FromArgb(110, 110, 110) : Color.FromArgb(38, 50, 66);
-    Color on = Color.FromArgb(0, 120, 212), soft = Color.FromArgb(96, 180, 245), off = Color.FromArgb(150, 160, 172), grey = Color.FromArgb(185, 185, 185);
-    Color left = state == 3 ? grey : state == 2 ? off : on;
-    Color right = state == 3 ? grey : state == 1 ? off : state == 2 ? on : soft;
-    using (var g = Graphics.FromImage(bmp)) {
-      g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
-      using (var b = new SolidBrush(frame)) {
-        g.FillPath(b, Round(1 * k, 2 * k, 14 * k, 10 * k, 1.5f * k));    // bezel
-        g.FillRectangle(b, 7 * k, 12 * k, 2 * k, 1 * k);                  // neck
-        g.FillPath(b, Round(4 * k, 13 * k, 8 * k, 2 * k, 0.8f * k));      // foot
+    using (var br = Brand()) using (var logo = new Bitmap(br)) using (var g = Graphics.FromImage(bmp)) using (var how = new ImageAttributes()) {
+      if (state == 3) how.SetColorMatrix(new ColorMatrix(new[] { new[] { .3f, .3f, .3f, 0, 0 }, new[] { .59f, .59f, .59f, 0, 0 }, new[] { .11f, .11f, .11f, 0, 0 }, new[] { 0, 0, 0, .8f, 0 }, new[] { .1f, .1f, .1f, 0, 1 } }));
+      how.SetWrapMode(WrapMode.TileFlipXY);   // no pale rim where the picture ends
+      g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.SmoothingMode = SmoothingMode.AntiAlias;
+      g.DrawImage(logo, new Rectangle(0, 0, size, size), 0, 0, logo.Width, logo.Height, GraphicsUnit.Pixel, how);
+      if (state == 2) {   // the mouse is on the other PC: a dot, with a gap around it
+        float d = size * 0.42f, x = size - d, y = size - d, gap = Math.Max(1, size / 14f);
+        g.CompositingMode = CompositingMode.SourceCopy; using (var none = new SolidBrush(Color.Transparent)) g.FillEllipse(none, x - gap, y - gap, d + 2 * gap, d + 2 * gap);
+        g.CompositingMode = CompositingMode.SourceOver; using (var dot = new SolidBrush(Color.FromArgb(255, 176, 32))) g.FillEllipse(dot, x, y, d - 0.5f, d - 0.5f);
       }
-      float gap = size >= 32 ? 0.25f * k : 0;
-      using (var b = new SolidBrush(left)) g.FillRectangle(b, 2 * k, 3 * k, 6 * k - gap, 8 * k);
-      using (var b = new SolidBrush(right)) g.FillRectangle(b, 8 * k + gap, 3 * k, 6 * k - gap, 8 * k);
     }
     return bmp;
   }
-  static GraphicsPath Round(float x, float y, float w, float h, float r) {
-    var p = new GraphicsPath(); float d = r * 2;
-    p.AddArc(x, y, d, d, 180, 90); p.AddArc(x + w - d, y, d, d, 270, 90);
-    p.AddArc(x + w - d, y + h - d, d, d, 0, 90); p.AddArc(x, y + h - d, d, d, 90, 90);
-    p.CloseFigure(); return p;
-  }
-  // DeskGlide's logo, 256 px (build/logo/deskglide.svg). DrawIcon above is the status icon: which PC is on the monitor.
+  // DeskGlide's logo, 256 px (build/logo/deskglide.svg). DrawIcon above is the same for the tray, with the state.
   public static Stream Brand() { return typeof(Dg).Assembly.GetManifestResourceStream("logo.png"); }
 
   // ---------- window helpers ----------

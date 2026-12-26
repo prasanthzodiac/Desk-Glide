@@ -224,8 +224,10 @@ public static partial class SelfTest {
     Check(!Install.Packaged || File.Exists(Path.Combine(Install.ExeDir, "AppxManifest.xml")), "a plain exe isn't taken for the Store's MSIX package (own updater and Startup shortcut stay)");
     Check(AppOptions.Parse(new[] { "--install", "--silent" }).Silent && AppOptions.Parse(new[] { "/install", "/silent" }).Silent, "--silent and /silent for the Microsoft Store");
     using (var br = Dg.Brand()) using (var bmp = new Bitmap(br)) Check(bmp.Width == 256 && bmp.GetPixel(0, 0).A == 0 && bmp.GetPixel(120, 120).R > 240, "logo in the exe: a D on nothing, the white pointer in the middle");
-    using (var bmp = Dg.DrawIcon(16, 1)) Check(bmp.GetPixel(4, 7).R < 60 && bmp.GetPixel(11, 7).R > 100, "icon: this PC half highlighted");
-    using (var bmp = Dg.DrawIcon(16, 2)) Check(bmp.GetPixel(4, 7).R > 100 && bmp.GetPixel(11, 7).R < 60, "icon: other PC half highlighted");
+    foreach (int size in new[] { 16, 20, 24, 32 }) using (Bitmap here = Dg.DrawIcon(size, 1), there = Dg.DrawIcon(size, 2), off = Dg.DrawIcon(size, 3)) {
+      Color a = here.GetPixel(size / 8, size / 2), b = there.GetPixel(size - size / 4, size - size / 4), c = off.GetPixel(size / 8, size / 2);
+      Check(a.B > a.R + 60 && b.R > 200 && b.B < 90 && Math.Abs(c.R - c.B) < 12 && c.A > 100, "tray icon " + size + ": the logo in blue, a dot while the mouse is on the other PC, grey when paused (" + a + b + c + ")");
+    }
   }
 
   // the previous log kept; Copy diagnostics without keys; a file offer fetched once, and again once it changed

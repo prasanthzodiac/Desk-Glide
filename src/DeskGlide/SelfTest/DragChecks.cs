@@ -29,8 +29,9 @@ public static partial class SelfTest {
     Check(!Rules.DragOut(c, s5) && !Rules.DragIn(c, s5), "drag: never with a 5.x PC (no 'drag' in cx)");
     c.Files = false; Check(!Rules.DragOut(c, s6) && !Rules.DragIn(c, s6), "drag: not while file copy is off"); c.Files = true;
     c.Link = false; Check(!Rules.DragOut(c, s6) && !Rules.DragIn(c, s6), "drag: not without Link"); c.Link = true;
-    c.PeerAdmin = true; Check(!Rules.DragOut(c, s6) && Rules.DragIn(c, s6), "drag: not out to a PC whose admin service receives"); c.PeerAdmin = false;
-    var sv = new SvcStatus { ["enabled"] = "1", ["paired"] = "1" }; s6.Svc = sv; Check(!Rules.DragOut(c, s6) && !Rules.DragIn(c, s6), "drag: not while this PC's admin service receives"); s6.Svc = null;
+    c.PeerAdmin = true; Check(!Rules.DragOut(c, s6) && Rules.DragIn(c, s6), "drag: not out to a PC with admin control whose app can't take part"); s6.PeerCx.Add("adrag"); Check(Rules.DragOut(c, s6), "drag: out to a PC with admin control"); s6.PeerCx.Remove("adrag"); c.PeerAdmin = false;
+    var sv = new SvcStatus { ["enabled"] = "1", ["paired"] = "1" }; s6.Svc = sv; Check(Rules.DragOut(c, s6) && !Rules.DragIn(c, s6), "drag: from a PC with admin control; into it only when the other side can press there"); s6.PeerCx.Add("adrag"); Check(Rules.DragIn(c, s6), "drag: into a PC with admin control"); s6.PeerCx.Remove("adrag"); s6.Svc = null;
+    var hs = new AppState { DragOut = "ab12", DragHanded = true, DragReady = "cd34" }; var hm = Json(Rules.StateJson(cf, hs, "PC-A")); Check(Ps.Bool(hm["dh"]) && Ps.Str(hm["dw"]) == "cd34", "drag: handed over and ready, in the state message"); hs.DragOut = ""; Check(!Ps.Bool(Json(Rules.StateJson(cf, hs, "PC-A"))["dh"]), "drag: nothing handed over once it ended");
 
     // the other PC: start once per offer, with control here and the button still held there, within the limit
     var o = Rules.FileOffer("id1", new[] { @"C:\x\a.txt" }, 1000);

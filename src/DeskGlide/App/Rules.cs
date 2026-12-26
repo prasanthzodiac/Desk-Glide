@@ -124,8 +124,8 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // Dragging files across the edge (DeskGlide 6, 'drag' in cx; App/Drag.cs). Out: this PC catches a file drag at its edge
   // and offers the files with 'dr' = that offer's id: never toward a 5.x PC, nor one whose admin service receives the input
   // (its app can't hold the button). In: a drag from the other PC needs this app's own Link (not the service's).
-  public static bool DragOut(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && !c.PeerAdmin && !SvcOn(s.Svc); }
-  public static bool DragIn(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && !SvcOn(s.Svc); }
+  public static bool DragOut(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && (!c.PeerAdmin || s.PeerCx.Contains("adrag")); }   // to a PC with admin control only if its app can take part
+  public static bool DragIn(Config c, AppState s) { return c.Files && c.Link && s.PeerCx.Contains("drag") && (!SvcOn(s.Svc) || s.PeerCx.Contains("adrag")); }
   // Start the drag here: control just came here with the button still held there, 'dr' names the offer, within the limit, once per offer
   public static bool StartDrag(string peerDrag, FileOffer o, string done, bool controlled, bool leftUp, long limit) {
     return controlled && !leftUp && peerDrag != "" && peerDrag != done && o != null && o.Id == peerDrag && o.B <= limit;
@@ -237,6 +237,8 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // DeskGlide 6 adds cx (what this PC can do beyond 5.3, by name: 'log' = sends its log on the file port, request "log:")
   // and w in fo (the files' newest write time), and mac (this PC's MAC on the adapter toward the other PC, for Wake-on-LAN).
   // With 'drag' in cx, dr: a file drag caught at the edge here, the id of the offer in fo (App/Drag.cs).
+  // With 'adrag', for a PC controlled through its admin service: dh, that drag's pointer is on the other PC now, the button held;
+  // dw, the drag a PC has its window ready for, so the button can be pressed there.
   // 'share' (sh, shx: Share a window) was in early 6.0 test builds only and is gone; a peer still sending them is ignored.
   // With 'alert' in cx, al: an app here wants attention ({ t; a = the app's name }, for 15 s). With 'media', mk: a media key for
   // the other PC ({ t; c }, for 5 s). sy: the mouse is kept on one PC (from the keyboard PC). All in App/Alerts.cs.
@@ -245,7 +247,7 @@ public static partial class Rules {   // Health.cs: the window's Health list
   // ui: seconds since this PC was last used. lw: the monitor's brightness and volume before they were first changed here ({ bright; volume }).
   // With 'rich', a clipboard offer (co) can be of kind "rich": text with its formatting (App/Sharing.cs).
   // The other PC uses an ability only if its cx names it.
-  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc", "alert", "media", "now", "rich" };
+  public static readonly string[] Caps = { "log", "resume", "opus", "drag", "enc", "alert", "media", "now", "rich", "adrag" };
   public static string StateJson(Config cfg, AppState s, string me) {
     return new JsonObject {
       ["n"] = me, ["t"] = s.T, ["s"] = s.Server, ["sa"] = s.Active == "me", ["i"] = MyInput(cfg), ["h"] = Eq(cfg.Hp, me),
@@ -258,7 +260,7 @@ public static partial class Rules {   // Health.cs: the window's Health list
       ["cx"] = Ps.Arr(Caps), ["mac"] = s.MyMac, ["dr"] = cfg.Files && s.DragOut != "" ? s.DragOut : null,
       ["al"] = cfg.Alerts && s.AlertOut != null && Ps.NowMs - s.AlertOut.T < 15000 ? s.AlertOut.Json() : null,
       ["mk"] = s.MediaOut != null && Ps.NowMs - s.MediaOut.T < 5000 ? s.MediaOut.Json() : null, ["sy"] = s.Stay,
-      ["ui"] = s.Idle, ["lw"] = cfg.LookWas.Count > 0 ? Ps.Obj(cfg.LookWas) : null, ["wp"] = s.Panel, ["np"] = DateTime.UtcNow < s.PeerWants ? s.MyNow?.Json() : null
+      ["dh"] = s.DragOut != "" && s.DragHanded, ["dw"] = s.DragReady != "" ? s.DragReady : null, ["ui"] = s.Idle, ["lw"] = cfg.LookWas.Count > 0 ? Ps.Obj(cfg.LookWas) : null, ["wp"] = s.Panel, ["np"] = DateTime.UtcNow < s.PeerWants ? s.MyNow?.Json() : null
     }.ToJsonString();
   }
   public static int MyInput(Config cfg) { return cfg.InputOverride != 0 ? cfg.InputOverride : cfg.Input; }

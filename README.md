@@ -55,7 +55,7 @@
 - **Optional:** take a monitor that shows the other PC off this PC's desktop, so windows and the pointer can't get lost on it.
 - **Layout editor:** drag the other PC's screen around the desk on Home to where it stands, like Windows' display settings. It stays where you put it, on both PCs.
 - **Live latency and packet loss** of the keyboard and mouse link in the window.
-- **Setup guide, light and dark theme, tray icon** that shows which PC has the mouse.
+- **Setup guide, light and dark theme, tray icon** with a dot while the mouse is on the other PC, grey while paused.
 - **Auto-update** from this repository's GitHub releases, SHA256-checked.
 
 ### DeskGlide Link vs others
